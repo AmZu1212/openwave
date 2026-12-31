@@ -18,7 +18,8 @@ const helpers = (t) => {
   return {
     row, names,
     value: (label) => row(label).locator(".value-cell").innerText(),
-    cursor: () => page.locator(".toolbar .time").inputValue(),
+    // Two frames, so that a slow machine has drawn the last click.
+    cursor: async () => { await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); return page.locator(".toolbar .time").inputValue(); },
     menu: async (label, ...path) => {
       await row(label).click({ button: "right" });
       for (const p of path) await page.locator(".menu-item", { hasText: p }).last().click();
@@ -152,7 +153,7 @@ const tests = {
     await h.menu("late", "Pin to Top");
     assert.equal((await h.names())[0], "late");
     assert.equal(await t.page.locator(".pinned .name-row").count(), 1);
-    await h.row("bus [7:0]").click(); await h.row("part [3:0]").click({ modifiers: ["Control"] });
+    await h.row("bus [7:0]").click(); await h.row("part [3:0]").click({ modifiers: ["ControlOrMeta"] });
     await t.page.keyboard.press("Delete");
     assert.deepEqual(await h.names(), ["late", "clk"]);
     await t.page.keyboard.press("Control+z");
