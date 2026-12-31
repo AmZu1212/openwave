@@ -14,7 +14,8 @@ mkdirSync(join(work, "files"), { recursive: true });
 writeFileSync(join(work, "user", "User", "settings.json"), JSON.stringify({ "telemetry.telemetryLevel": "off", "update.mode": "none", "extensions.autoUpdate": false, "workbench.startupEditor": "none", "files.simpleDialog.enable": true, "security.workspace.trust.enabled": false, "chat.commandCenter.enabled": false }));
 const file = join(work, "files", "copy.vcd");
 copyFileSync(vcd, file);
-for (const f of ["fsm.vcd", "fsm.fst", "fsm_bug.fst", "fsm.gtkw"]) copyFileSync(join("test-files", f), join(work, "files", f));
+for (const f of ["fsm.vcd", "fsm.fst", "fsm_bug.fst", "fsm.gtkw", "uart_vhdl.ghw"]) copyFileSync(join("test-files", f), join(work, "files", f));
+writeFileSync(join(work, "files", "alone.gtkw"), readFileSync("test-files/fsm.gtkw", "utf8").replace("fsm.vcd", "gone.vcd"));
 /** With "marker", only tries placing markers with M after each way the focus can end up elsewhere. */
 const marker = process.argv[6] === "marker";
 /** With "direct", reuses a profile that already has the extension and passes the file on the command line. */
@@ -112,8 +113,9 @@ try {
   }
   await frame.locator("[aria-label='Export image']").click();
   await frame.locator(".menu-item", { hasText: "Copy Image" }).click();
-  await page.waitForTimeout(700);
-  console.log("copy image says:", await frame.locator(".notice").innerText());
+  const copied = performance.now();
+  await frame.locator(".notice", { hasText: "Image copied" }).waitFor({ timeout: 8000 });
+  console.log(`ok    copies the image, after ${(performance.now() - copied).toFixed(0)} ms`);
   // Close the tab and open it again: the marker has to come back.
   await page.keyboard.press("Control+F4");
   // Keep VS Code's hover tip from covering the file.
@@ -130,11 +132,13 @@ try {
   // FST files: the icon, opening, comparing, and loading a layout through VS Code's own file dialog.
   const row = (name) => main.locator(".explorer-folders-view .monaco-list-row", { hasText: name });
   const icon = (name) => row(name).locator(".monaco-icon-label").first().evaluate((e) => getComputedStyle(e, "::before").backgroundImage);
-  const [vcdIcon, fstIcon, other] = [await icon("fsm.vcd"), await icon("fsm.fst"), await icon("fsm.gtkw")];
+  const [vcdIcon, fstIcon, other] = [await icon("fsm.vcd"), await icon("fsm.fst"), await icon("copy.svg")];
   assert.match(vcdIcon, /vcd-dark|vcd-light/);
   assert.equal(fstIcon, vcdIcon);
+  assert.equal(await icon("fsm.gtkw"), vcdIcon);
+  assert.equal(await icon("uart_vhdl.ghw"), vcdIcon);
   assert.notEqual(other, vcdIcon);
-  console.log("ok    .vcd and .fst files have the wave icon");
+  console.log("ok    .vcd, .fst, .ghw and .gtkw files have the wave icon");
   await page.keyboard.press("Control+F4");
   await row("fsm.fst").dblclick({ timeout: 8000 });
   let fst;
@@ -161,6 +165,55 @@ try {
   await fst.locator(".notice", { hasText: "Loaded 6 signals" }).waitFor({ timeout: 8000 });
   console.log("ok    loads a GTKWave layout");
   await page.screenshot({ path: "test-output/vscode-fst.png" });
+  // Clicking a layout opens its waveform. One without a waveform asks for it.
+  const layoutTab = async (name) => {
+    await page.keyboard.press("Control+F4");
+    await page.waitForTimeout(700);
+    await row(name).dblclick({ timeout: 8000 });
+    for (let i = 0; i < 25; i++) {
+      for (const f of page.frames()) if (f !== fst && (await f.locator('.name-row[data-row="Control"]').count().catch(() => 0))) return f;
+      await page.waitForTimeout(300);
+    }
+  };
+  let tab = await layoutTab("fsm.gtkw");
+  assert.ok(tab, "the layout opened with its waveform");
+  await tab.locator(".notice", { hasText: "Loaded 6 signals" }).waitFor({ timeout: 5000 });
+  assert.deepEqual(await tab.locator(".marker-chip").allInnerTexts(), ["Start", "C"]);
+  await page.screenshot({ path: "test-output/vscode-gtkw.png" });
+  await tab.locator("canvas").click({ position: { x: 60, y: 100 } });
+  await page.keyboard.press("m");
+  await page.waitForTimeout(900);
+  fst = tab;
+  tab = await layoutTab("fsm.gtkw");
+  assert.equal(await tab.locator(".marker-chip").count(), 3, "changes made in the tab are kept");
+  console.log("ok    clicking a .gtkw opens its waveform, and keeps later changes");
+  await page.keyboard.press("Control+F4");
+  await row("alone.gtkw").dblclick({ timeout: 8000 });
+  await page.getByRole("button", { name: "Choose Waveform..." }).click({ timeout: 8000 });
+  const input = page.locator(".quick-input-widget input[type=text]").first();
+  await input.waitFor({ timeout: 5000 });
+  await page.waitForTimeout(500);
+  await input.fill(join(work, "files", "fsm.fst"));
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Enter");
+  let chosen;
+  for (let i = 0; i < 25 && !chosen; i++) {
+    for (const f of page.frames()) if (f !== tab && (await f.locator('.name-row[data-row="Control"]').count().catch(() => 0))) chosen = f;
+    await page.waitForTimeout(300);
+  }
+  assert.ok(chosen, "the chosen waveform opened");
+  console.log("ok    a .gtkw without its waveform asks for it");
+  await page.keyboard.press("Control+F4");
+  await page.waitForTimeout(700);
+  await row("uart_vhdl.ghw").dblclick({ timeout: 8000 });
+  let ghw;
+  for (let i = 0; i < 25 && !ghw; i++) {
+    for (const f of page.frames()) if (await f.locator('.name-row[data-row="word"]').count().catch(() => 0)) ghw = f;
+    await page.waitForTimeout(300);
+  }
+  assert.ok(ghw, "the GHW file opened");
+  console.log("ok    opens a GHW file:", await ghw.locator(".status").innerText().then((t) => t.split("\n").at(-1)));
+  await page.screenshot({ path: "test-output/vscode-ghw.png" });
 } catch (e) {
   if (!e.done) {
   await browser?.contexts()[0].pages()[0]?.screenshot({ path: "test-output/vscode-failed.png" }).catch(() => {});
