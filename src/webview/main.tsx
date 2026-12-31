@@ -123,7 +123,9 @@ function show(d: WaveData, name: string, layout: Layout | undefined, first: bool
   // Start with the top module's own signals, so the first thing on screen is useful.
   let top = 0;
   while (!loaded.scopeVars[top].some((v) => !isConstant(d.vars[v]))) {
-    const next = loaded.childScopes[top].find((c) => loaded.hasSignals[c]);
+    const inside = loaded.childScopes[top].filter((c) => loaded.hasSignals[c]);
+    // Packages come first in VHDL files, but the design is what people want to see.
+    const next = inside.find((c) => d.scopes[c].kind !== "package") ?? inside[0];
     if (next === undefined) break;
     top = next;
   }

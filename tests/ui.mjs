@@ -452,6 +452,10 @@ xs
     assert.equal(await h.value("state"), "send");
     await h.menu("level", "Analog", "Steps");
     await p.screenshot({ path: "test-output/ghw.png" });
+    const packaged = await open("tests/files/types.ghw");
+    const first = await helpers(packaged).names();
+    assert.ok(first.includes("df [7:0]") && !first.includes("global [3:0]"), `the design shows first, not its package: ${first}`);
+    await packaged.close();
     return t;
   },
   async "GTKWave layouts"() {
