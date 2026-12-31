@@ -10,7 +10,7 @@
 <p align="center">
   <img alt="VS Code 1.90+" src="https://img.shields.io/badge/VS%20Code-1.90%2B-3ddc97?style=flat-square&labelColor=414a5c">
   <img alt="dependencies none" src="https://img.shields.io/badge/dependencies-none-3ddc97?style=flat-square&labelColor=414a5c">
-  <img alt="format VCD" src="https://img.shields.io/badge/format-VCD-3ddc97?style=flat-square&labelColor=414a5c">
+  <img alt="formats VCD and FST" src="https://img.shields.io/badge/formats-VCD%20%7C%20FST-3ddc97?style=flat-square&labelColor=414a5c">
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@
 
 ## Why OpenWave
 
-- **Nothing to set up.** Click a `.vcd` file and it opens. There is nothing else to install.
+- **Nothing to set up.** Click a `.vcd` or `.fst` file and it opens. There is nothing else to install.
 - **Looks like VS Code.** It follows your theme, whether light, dark or high contrast.
 - **Fast on big files.** Zooming stays smooth with millions of value changes.
 - **Private.** Your waveforms never leave your machine.
@@ -43,7 +43,7 @@
 ## Quick start
 
 1. Install OpenWave.
-2. Click any `.vcd` file in the Explorer.
+2. Click any `.vcd` or `.fst` file in the Explorer.
 3. Pick signals from the bay on the left, then scroll over the waves to zoom.
 
 No `.vcd` file yet? Add this to your Verilog testbench and run it:
@@ -54,6 +54,8 @@ initial begin
   $dumpvars(0, my_testbench);  // the name of your testbench module
 end
 ```
+
+Big simulation? FST files hold the same data in far less space and open faster. With Icarus Verilog, run `vvp my_sim -fst`. With Verilator, build with `--trace-fst`.
 
 ## Features
 
@@ -143,9 +145,8 @@ Right-click signals, waves and markers for more.
 
 ## What's next
 
-OpenWave reads **VCD** files today. Planned:
+OpenWave reads **VCD** and **FST** files. Planned:
 
-- FST files
 - GTKWave `.gtkw` layouts
 - Analog view
 - Comparing two simulation runs

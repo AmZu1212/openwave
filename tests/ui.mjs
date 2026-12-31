@@ -380,6 +380,21 @@ xs
     await p.screenshot({ path: "test-output/cycles.png" });
     return t;
   },
+  async "FST files, with their state names and text"() {
+    const same = async (file) => { const t = await open(file); const h = helpers(t); await h.goto("205 ns"); const out = await Promise.all((await h.names()).map(async (n) => [n, await h.value(n)])); await t.close(); return out; };
+    const [fst, vcd] = await Promise.all([same("test-files/fsm.fst"), same("test-files/fsm.vcd")]);
+    assert.ok(fst.length > 5);
+    assert.deepEqual(fst, vcd);
+    const t = await open("test-files/state_names.fst");
+    const h = helpers(t);
+    await h.goto("150 ns");
+    assert.equal(await h.value("phase_q [2:0]"), "0x2");
+    await h.menu("phase_q [2:0]", "Format", "States");
+    assert.equal(await h.value("phase_q [2:0]"), "DATA");
+    assert.equal(await h.value("message"), "byte 0x5a");
+    await t.page.screenshot({ path: "test-output/fst.png" });
+    return t;
+  },
   async "a broken file explains itself"() {
     const t = await open("this is not\na waveform\n");
     assert.match(await t.page.locator("[role=alert]").innerText(), /enddefinitions/);

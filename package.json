@@ -1,7 +1,7 @@
 {
   "name": "openwave",
   "displayName": "OpenWave",
-  "description": "A fast, modern VCD waveform viewer for Verilog, SystemVerilog and VHDL simulations, right inside VS Code.",
+  "description": "A fast, modern VCD and FST waveform viewer for Verilog, SystemVerilog and VHDL simulations, right inside VS Code.",
   "version": "0.1.16",
   "publisher": "AmirZehavi",
   "author": {
@@ -28,6 +28,7 @@
   ],
   "keywords": [
     "vcd",
+    "fst",
     "waveform",
     "waveform viewer",
     "vcd viewer",
@@ -68,6 +69,20 @@
         }
       },
       {
+        "id": "fst",
+        "aliases": [
+          "Fast Signal Trace",
+          "FST"
+        ],
+        "extensions": [
+          ".fst"
+        ],
+        "icon": {
+          "light": "./media/vcd-light.svg",
+          "dark": "./media/vcd-dark.svg"
+        }
+      },
+      {
         "id": "wavedump",
         "icon": {
           "light": "./media/vcd-light.svg",
@@ -82,6 +97,9 @@
         "selector": [
           {
             "filenamePattern": "*.vcd"
+          },
+          {
+            "filenamePattern": "*.fst"
           }
         ],
         "priority": "default"

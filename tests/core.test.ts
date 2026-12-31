@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
+import { deflateSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { bitsText, formatBits, parseValue, valueText } from "../src/core/format";
 import { hasFloating, hasUnknown, isConstant, sampleAt, varPath, type WaveData } from "../src/core/model";
 import { suggestNames } from "../src/core/states";
 import { formatTime, niceStep, parseTime } from "../src/core/time";
+import { readWaves } from "../src/core/read";
+import { gunzip, unzlib } from "../src/core/unpack";
 import { parseVcd } from "../src/core/vcd";
 
 const parse = (t: string) => parseVcd(new TextEncoder().encode(t));
@@ -125,5 +129,34 @@ describe("state names", () => {
     expect(names("#1\nb0 e\n#2\nb11 e\n"), "3 has no name").toBeUndefined();
     expect(names("#1\nb0 e\n", "count"), "not a state").toBeUndefined();
     expect(names("#1\nb0 e\n", "state", "$var parameter 2 f OTHER $end"), "two names for 1").toBeUndefined();
+  });
+});
+
+describe("FST reader", () => {
+  const file = (name: string) => new Uint8Array(readFileSync(new URL(`./files/${name}`, import.meta.url)));
+  const all = (d: WaveData) => Object.fromEntries(d.vars.map((v, i) => [varPath(d, i), { width: v.width, msb: v.msb, lsb: v.lsb, changes: history(d, i) }]));
+  // GTKWave's fst2vcd wrote the .vcd files. The .fst files hold wide buses, texts, reals, aliases and several blocks.
+  for (const name of ["lz4", "fastlz", "zlib", "vhdl-gzip"])
+    it(`reads ${name}.fst the same as GTKWave does`, () => {
+      const [a, b] = [readWaves(file(`${name}.fst`)), readWaves(file(`${name}.vcd`))];
+      expect([a.tickMagnitude, a.tickExponent, a.begin, a.end]).toEqual([b.tickMagnitude, b.tickExponent, b.begin, b.end]);
+      expect(all(a)).toEqual(all(b));
+      expect(a.warnings).toEqual([]);
+    });
+  it("takes state names from the file", () => {
+    const d = readWaves(file("lz4.fst"));
+    const v = d.vars.findIndex((x) => x.name === "state");
+    expect(suggestNames(d, v, new Map())).toEqual([{ prefix: "", names: { "00": "IDLE", "01": "LOAD", "10": "SEND", "11": "DONE" } }]);
+    expect(d.vars.find((x) => x.name === "plain")!.names).toBeUndefined();
+  });
+  it("explains a file the simulator has not closed yet, and never trusts damaged sizes", () => {
+    const whole = file("lz4.fst");
+    expect(() => readWaves(whole.slice(0, 5000))).toThrow(/has no signal names yet/);
+    expect(() => unzlib(new Uint8Array(deflateSync("hello")), 2 ** 40)).toThrow(/damaged/);
+  });
+  it("unpacks stored, fixed and dynamic deflate blocks", () => {
+    const data = Uint8Array.from({ length: 200000 }, (_, i) => (i % 7 ? (i * i) >> 5 : i >> 9) & (i < 90000 ? 15 : 255));
+    for (const level of [0, 1, 6, 9]) expect(Buffer.compare(unzlib(new Uint8Array(deflateSync(data, { level })), data.length), data)).toBe(0);
+    for (const text of ["", "a", "aaaaaaaaaaaaaaaaaaaaaaaaab"]) expect(new TextDecoder().decode(gunzip(new Uint8Array(gzipSync(text)), text.length))).toBe(text);
   });
 });

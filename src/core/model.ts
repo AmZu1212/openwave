@@ -26,6 +26,8 @@ export interface Variable {
   /** Declared range, when the file gives one. */
   msb?: number;
   lsb?: number;
+  /** Names of its values, by their bits, when the file gives them. */
+  names?: Record<string, string>;
 }
 
 export interface WaveData {

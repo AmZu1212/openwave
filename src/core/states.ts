@@ -51,6 +51,7 @@ export function suggestNames(d: WaveData, v: number, constantsByScope: Map<numbe
   const target = d.vars[v];
   if (isConstant(target) || d.kind[target.sig] > Kind.Vector || target.width > 32) return [];
   const targetWords = words(target.name);
+  if (target.names) return [{ prefix: "", names: target.names }];
   const found: (NameSuggestion & { score: number })[] = [];
   for (let scope = target.scope, distance = 0; scope >= 0; scope = d.scopes[scope].parent, distance++) {
     const groups = new Map<string, number[]>();
