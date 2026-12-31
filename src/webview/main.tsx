@@ -6,6 +6,7 @@ import { formatTime } from "../core/time";
 import { cyclesBetween, periodAt } from "../core/trace";
 import type { Config, HostMessage } from "../protocol";
 import { Bay, focusSearch } from "./bay";
+import { CompareBar, compareWith } from "./compare";
 import { DialogHost, goToTime } from "./dialogs";
 import { post } from "./host";
 import { applyGtkw } from "./layouts";
@@ -61,6 +62,22 @@ function load(m: Extract<HostMessage, { type: "file" }>) {
   }
 }
 
+/** Reads a second file for comparing. The first one stays on screen meanwhile. */
+let otherWorker: Worker | null = null;
+function loadComparison(m: Extract<HostMessage, { type: "comparison" }>) {
+  otherWorker?.terminate();
+  const reader = (otherWorker = new Worker(workerUrl));
+  set({ notice: `Reading ${m.name}…` });
+  reader.onmessage = (e: MessageEvent<{ type: "progress" } | { type: "done"; data: WaveData } | { type: "error"; message: string }>) => {
+    if (e.data.type === "progress") return;
+    reader.terminate();
+    if (e.data.type === "done") compareWith(e.data.data, m.name);
+    else set({ notice: `${m.name} could not be read. ${e.data.message}` });
+  };
+  reader.onerror = () => set({ notice: `${m.name} could not be read.` });
+  reader.postMessage(m.bytes, [m.bytes.buffer as ArrayBuffer]);
+}
+
 const scopeNames = () => {
   const { loaded: l, openScopes } = get();
   return [...openScopes].map((s) => {
@@ -85,6 +102,12 @@ function show(d: WaveData, name: string, layout: Layout | undefined, first: bool
   const openScopes = new Set([...openNames].flatMap((n) => byName.get(n) ?? []));
   set({ loaded, openScopes, error: null, notice: first ? (d.warnings[0] ?? null) : "Reloaded after the file changed." });
   if (!first) {
+    const { comparison } = get();
+    if (comparison) {
+      set({ comparison: null });
+      compareWith(comparison.loaded.d, comparison.loaded.name);
+      set({ notice: "Reloaded and compared again after the file changed." });
+    }
     setView(fitted ? fullView() : get().view);
     return setCursor(get().cursor);
   }
@@ -125,6 +148,7 @@ window.addEventListener("message", (e: MessageEvent<HostMessage>) => {
   if (m.type === "file") load(m);
   else if (m.type === "config") set({ config: m.config as Config });
   else if (m.type === "failed") set({ error: m.message });
+  else if (m.type === "comparison") loadComparison(m);
   else if (m.type === "gtkw") applyGtkw(m.text, m.name);
   else if (m.type === "saved") set({ notice: `Saved ${m.name}` });
 });
@@ -315,6 +339,7 @@ function App() {
   return (
     <div className="app" style={{ "--ow-x": light ? X_COLOR.light : X_COLOR.dark, "--ow-z": light ? Z_COLOR.light : Z_COLOR.dark } as React.CSSProperties}>
       <Toolbar />
+      <CompareBar />
       <main>
         {bayOpen && <><Bay /><Splitter label="Signal bay width" value={bayWidth} min={140} max={700} onChange={(v) => set({ bayWidth: v })} /></>}
         <Waves />

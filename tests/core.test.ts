@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { deflateSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { levelsOf, rangeOf } from "../src/core/analog";
+import { alignTimes, differences } from "../src/core/compare";
 import { bitsText, formatBits, parseValue, valueText } from "../src/core/format";
 import { parseGtkw } from "../src/core/gtkw";
 import { hasFloating, hasUnknown, isConstant, sampleAt, varPath, type WaveData } from "../src/core/model";
@@ -206,5 +207,42 @@ describe("GTKWave layouts", () => {
     expect(g.markers).toEqual([{ name: "Start", time: 100000 }, { name: "C", time: 300000 }]);
     expect(g.cursor).toBe(205000);
     expect(g.altered).toBe(1);
+  });
+});
+
+describe("comparing two runs", () => {
+  const diff = (vars: string, a: string, b: string, ts?: string) => {
+    const [x, y] = [parse(header(vars)), parse(header(vars, ts))].map((_, i) => parse(header(vars, i ? ts : undefined) + (i ? b : a)));
+    alignTimes(x, y);
+    return [...differences(x, 0, y, 0)];
+  };
+  const bit = "$var wire 1 ! a $end";
+  it("finds when a signal differs, and nothing in equal runs", () => {
+    expect(diff(bit, "#0\n0!\n#10\n1!\n#20\n0!\n#50\n", "#0\n0!\n#14\n1!\n#20\n0!\n#50\n")).toEqual([10, 14]);
+    expect(diff(bit, "#0\n0!\n#10\n1!\n#50\n", "#0\n0!\n#10\n1!\n#50\n")).toEqual([]);
+    expect(diff(bit, "#0\n0!\n#50\n1!\n", "#0\n0!\n#50\n0!\n")).toEqual([50, 50]);
+    expect(diff(bit, "#0\nx!\n#50\n", "#0\nz!\n#50\n")).toEqual([0, 50]);
+    expect(diff(bit, "#0\n0!\n#50\n", "#0\n0!\n#20\n")).toEqual([]);
+  });
+  it("handles other time units, reals, text and events", () => {
+    expect(diff(bit, "#0\n0!\n#10\n1!\n#50\n", "#0\n0!\n#1000\n1!\n#5000\n", "$timescale 1ps $end")).toEqual([]);
+    expect(diff(bit, "#0\n0!\n#10\n1!\n#50\n", "#0\n0!\n#1200\n1!\n#5000\n", "$timescale 1ps $end")).toEqual([10, 12]);
+    expect(diff("$var real 64 ! a $end", "#0\nr0.1 !\n#5\nr2 !\n#9\n", "#0\nr0.10000000000000002 !\n#5\nr3 !\n#9\n")).toEqual([5, 9]);
+    expect(diff("$var string 1 ! a $end", "#0\nsaa !\n#5\nsb !\n#9\n", "#0\nsaa !\n#5\nsc !\n#7\nsb !\n#9\n")).toEqual([5, 7]);
+    expect(diff("$var event 1 ! a $end", "#1\n1!\n#5\n1!\n#9\n", "#1\n1!\n#6\n1!\n#9\n")).toEqual([5, 5, 6, 6]);
+  });
+  it("agrees with checking every instant, on random buses", () => {
+    let seed = 3;
+    const rnd = (n: number) => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) % n;
+    for (let round = 0; round < 60; round++) {
+      const vars = `$var reg ${round % 2 ? 3 : 40} ! a $end`;
+      const run = () => "#0\nb0 !\n" + Array.from({ length: 60 }, (_, t) => (rnd(3) ? "" : `#${t + 1}\nb${rnd(3).toString(2)} !\n`)).join("") + "#61\n";
+      const [a, b] = [parse(header(vars) + run()), parse(header(vars) + run())];
+      const spans = differences(a, 0, b, 0);
+      for (let t = 0; t < 61; t++) {
+        const inside = spans.some((s, i) => i % 2 === 0 && t >= s && t < spans[i + 1]);
+        expect(inside).toBe(bitsText(a, 0, sampleAt(a, 0, t)) !== bitsText(b, 0, sampleAt(b, 0, t)));
+      }
+    }
   });
 });

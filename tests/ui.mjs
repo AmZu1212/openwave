@@ -457,6 +457,52 @@ xs
     assert.match(await p.locator(".notice").innerText(), /None of the signals/);
     return t;
   },
+  async "comparing with another run"() {
+    const t = await open("test-files/fsm.vcd");
+    const h = helpers(t);
+    const p = t.page;
+    const compare = (file, name = file.split("/").pop()) => p.evaluate(({ data, name }) => window.postMessage({ type: "comparison", name, bytes: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)) }, "*"), { data: readFileSync(file).toString("base64"), name });
+    await p.locator(".toolbar button[aria-label^='Open other files']").click(); await p.locator(".menu-item", { hasText: "Compare with" }).click();
+    assert.equal(await p.evaluate(() => window.posts.at(-1).type), "openComparison");
+    const before = await h.names();
+    await compare("test-files/fsm.fst"); await p.waitForSelector(".compare");
+    assert.match(await p.locator(".compare-text").innerText(), /^All 20 signals match fsm.fst/, "the same run as VCD and FST");
+    assert.deepEqual(await h.names(), before);
+    await compare("test-files/fsm_bug.fst"); await p.locator(".compare-text", { hasText: "fsm_bug" }).waitFor();
+    const text = await p.locator(".compare-text").innerText();
+    assert.match(text, /^\d+ of 20 signals differ from fsm_bug.fst, first at \d+ ns/);
+    const names = await h.names();
+    assert.equal(names[names.indexOf("valid") + 1], "in fsm_bug.fst", "a differing signal is followed by its other self");
+    assert.notEqual(names[names.indexOf("clk") + 1], "in fsm_bug.fst", "a matching one is not");
+    await p.locator(".compare button", { hasText: "not shown" }).click();
+    assert.deepEqual((await h.names()).filter((n) => !n.startsWith("in ")).slice(before.length), ["next [1:0]", "sent [2:0]", "state [1:0]"], "each signal once, under one name");
+    await h.goto("0 ns");
+    await p.locator(".compare button[aria-label='Next difference']").click();
+    const at = (await p.locator(".toolbar .time").inputValue());
+    assert.ok(text.includes(`first at ${at}`), `${text} / ${at}`);
+    const cell = (label) => p.locator(`.name-row[data-row="${label}"] .value-cell`).first();
+    const both = async () => { const rows = await p.locator(".name-row").evaluateAll((r) => r.map((x) => [x.dataset.row, x.querySelector(".value-cell")?.innerText])); return rows.flatMap(([n, v], i) => (rows[i + 1]?.[0] === "in fsm_bug.fst" ? [[n, v, rows[i + 1][1]]] : [])); };
+    assert.ok((await both()).some(([, a, b]) => a !== b), "some values differ at the first difference");
+    assert.ok(await cell("valid").count());
+    const pink = await p.locator("canvas").evaluate((c) => { const s = c.getContext("2d").getImageData(0, 44, c.width, c.height - 44).data; let n = 0; for (let i = 0; i < s.length; i += 4) if (s[i] > 240 && Math.abs(s[i + 1] - 122) < 8 && Math.abs(s[i + 2] - 198) < 8) n++; return n; });
+    assert.ok(pink > 50, "differences are marked");
+    await p.screenshot({ path: "test-output/compare.png" });
+    await p.locator(".compare button[aria-label='Previous difference']").click();
+    assert.match(await p.locator(".notice").innerText(), /No differences before/);
+    // Menus on the extra row still work on the signal, and a new run of the first file is compared again.
+    await p.locator('.name-row[data-row="in fsm_bug.fst"]').first().click({ button: "right" });
+    assert.ok(await p.locator(".menu-item", { hasText: "Color" }).count());
+    await p.keyboard.press("Escape");
+    await t.send(readFileSync("test-files/fsm_bug.fst"), { reload: true }); await p.waitForTimeout(400);
+    assert.match(await p.locator(".compare-text").innerText(), /^All 20 signals match fsm_bug.fst/);
+    await compare("test-files/basic.vcd"); await p.waitForTimeout(300);
+    assert.match(await p.locator(".compare-text").innerText(), /^No signal has the same name in basic.vcd/);
+    await p.locator(".compare button[aria-label='Stop comparing']").click();
+    assert.equal(await p.locator(".compare").count(), 0);
+    await compare("tests/ui.mjs"); await p.waitForTimeout(300);
+    assert.match(await p.locator(".notice").innerText(), /ui.mjs could not be read/);
+    return t;
+  },
   async "a broken file explains itself"() {
     const t = await open("this is not\na waveform\n");
     assert.match(await t.page.locator("[role=alert]").innerText(), /enddefinitions/);

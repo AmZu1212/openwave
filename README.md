@@ -87,6 +87,14 @@ Choose **Format > States** to see `IDLE` and `SEND` instead of `0x0` and `0x2`. 
 
 Choose **Analog > Lines** or **Steps** to draw a bus or a real number as a curve. Good for ADC samples, filters, counters and FIFO levels. Signed and floating point formats work too.
 
+<p align="center"><img src="media/readme/analog.png" alt="A sine wave, a FIFO level and other signals drawn as curves" width="100%"></p>
+
+### Compare two runs
+
+Choose **Open other files > Compare with Another Run** and pick a second file. Signals that differ show both waves, one above the other, with the differences marked. The arrows jump from one difference to the next. A VCD and an FST file can be compared too.
+
+<p align="center"><img src="media/readme/compare.png" alt="Two runs of a state machine, with the differences marked" width="100%"></p>
+
 ### Spot problems early
 
 Unknown `X` values are red and floating `Z` values are yellow, even when only some bits of a bus are affected. Glitches too short to draw to scale still show up.
@@ -152,7 +160,7 @@ Right-click signals, waves and markers for more.
 
 OpenWave reads **VCD** and **FST** files. Planned:
 
-- Comparing two simulation runs
+- GHW files from GHDL
 
 ## Feedback
 

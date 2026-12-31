@@ -3,7 +3,7 @@ import { valueText, type Format } from "../core/format";
 import { hasFloating, hasUnknown, isConstant, Kind, sampleAt } from "../core/model";
 import { formatNumber, formatTime, niceStep, unitFor } from "../core/time";
 import { traceOf, type Trace } from "../core/trace";
-import { resolveColor, X_COLOR, Z_COLOR } from "./palette";
+import { DIFFERENCE_COLOR, resolveColor, X_COLOR, Z_COLOR } from "./palette";
 import { lineAtRow, linesOf, shownNames, type Line, type Loaded, type SignalItem, type State, type View } from "./store";
 
 /** The part of the 2D canvas API that drawing uses. SVG export implements it too. */
@@ -42,8 +42,9 @@ export function colorOf(line: Line, loaded: Loaded, theme: Theme, preview: State
   const item = line.item as SignalItem;
   if (preview?.ids.includes(item.id)) return resolveColor(preview.color, theme.light);
   if (item.color) return resolveColor(item.color, theme.light);
-  const v = loaded.d.vars[line.v];
-  const kind = loaded.d.kind[v.sig];
+  const { d } = line.other ?? loaded;
+  const v = d.vars[line.v];
+  const kind = d.kind[v.sig];
   const auto = isConstant(v) ? "gray" : shownNames(item) && line.bit === undefined ? "purple" : kind === Kind.Real || kind === Kind.Text ? "orange" : kind === Kind.Vector && line.bit === undefined ? "blue" : "green";
   return resolveColor(auto, theme.light);
 }
@@ -324,14 +325,46 @@ function drawAnalog(ctx: Ctx, t: Trace, view: View, left: number, width: number,
   }
 }
 
+/** Shades the times at which two simulations differ, with a line along the top so short ones stand out. */
+function drawDifferences(ctx: Ctx, spans: Float64Array, view: View, left: number, width: number, y: number, h: number, theme: Theme) {
+  ctx.fillStyle = theme.light ? DIFFERENCE_COLOR.light : DIFFERENCE_COLOR.dark;
+  let i = 0;
+  // Skips the pairs that end before a time. Pairs that fall on the same pixel are drawn once.
+  const skipTo = (time: number) => {
+    let hi = spans.length / 2;
+    while (i < hi) {
+      const mid = (i + hi) >> 1;
+      if (spans[2 * mid + 1] < time) i = mid + 1;
+      else hi = mid;
+    }
+  };
+  for (skipTo(view.start); 2 * i < spans.length && spans[2 * i] <= view.end; i++) {
+    const x0 = Math.max(left - 2, xOf(spans[2 * i], view, left, width));
+    const x1 = Math.max(x0 + 2, Math.min(left + width, xOf(spans[2 * i + 1], view, left, width)));
+    ctx.globalAlpha = 0.24;
+    ctx.fillRect(x0, y, x1 - x0, h);
+    ctx.globalAlpha = 1;
+    ctx.fillRect(x0, y, x1 - x0, 2);
+    const next = timeAt(x1 + 1, view, left, width);
+    if (2 * i + 3 < spans.length && spans[2 * i + 3] < next) {
+      skipTo(next);
+      i--;
+    }
+  }
+}
+
 /** Whether a line is drawn as a bus. A single bit with named values is, so the names have room. */
 function isBus(line: Line, loaded: Loaded): boolean {
-  const kind = loaded.d.kind[loaded.d.vars[line.v].sig];
+  const { d } = line.other ?? loaded;
+  const kind = d.kind[d.vars[line.v].sig];
   if (line.bit !== undefined || kind === Kind.Event) return false;
   return kind !== Kind.Bit || !!shownNames(line.item as SignalItem);
 }
 
-export const lineTrace = (line: Line, loaded: Loaded): Trace | null => (line.v < 0 ? null : traceOf(loaded.d, loaded.d.vars[line.v].sig, line.bit));
+export function lineTrace(line: Line, loaded: Loaded): Trace | null {
+  const { d } = line.other ?? loaded;
+  return line.v < 0 ? null : traceOf(d, d.vars[line.v].sig, line.bit);
+}
 
 export function lineValue(line: Line, loaded: Loaded, time: number, format: Format): string {
   const t = lineTrace(line, loaded);
@@ -455,6 +488,8 @@ export function drawScene(ctx: Ctx, s: Scene) {
       ctx.font = `12px ${theme.mono}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+      const spans = line.bit === undefined ? state.comparison?.spans.get(line.other ? loaded.index.get((line.item as SignalItem).path)! : line.v) : undefined;
+      if (spans) drawDifferences(ctx, spans, view, left, plot, y, h, theme);
       const trace = lineTrace(line, loaded);
       if (trace) {
         const item = line.item as SignalItem;
@@ -556,14 +591,14 @@ function drawColumns(ctx: Ctx, s: Scene, line: Line, y: number) {
   const { names, values } = s.columns!;
   const h = line.rows * s.state.config.rowHeight;
   const mid = y + h / 2 + 0.5;
-  const indent = 10 + (line.group ? 12 : 0) + (line.bit !== undefined ? 14 : 0);
+  const indent = 10 + (line.group ? 12 : 0) + (line.bit !== undefined || line.other ? 14 : 0);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   const fit = (text: string, room: number) => {
     const n = Math.floor(room / s.charWidth);
     return text.length <= n ? text : `${text.slice(0, Math.max(0, n - 1))}…`;
   };
-  ctx.fillStyle = s.theme.foreground;
+  ctx.fillStyle = line.other ? s.theme.muted : s.theme.foreground;
   if (line.item.type === "group") {
     ctx.font = `bold 12px ${s.theme.mono}`;
     ctx.fillText(fit(line.label, names + values - indent), indent, mid);

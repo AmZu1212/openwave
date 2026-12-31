@@ -3,6 +3,7 @@ import type { Format } from "../core/format";
 import { isConstant, Kind, scopePath, type WaveData } from "../core/model";
 import { suggestNames, type NameSuggestion } from "../core/states";
 import type { Config } from "../protocol";
+import type { Comparison } from "./compare";
 import { MARKER_COLORS } from "./palette";
 
 // ---- What the user arranges. This is saved with the file and covered by undo. ----
@@ -73,6 +74,8 @@ export type Dialog =
   | { kind: "keys" };
 export interface State {
   loaded: Loaded | null;
+  /** The simulation this one is being compared with. */
+  comparison: Comparison | null;
   progress: number;
   error: string | null;
   notice: string | null;
@@ -100,7 +103,7 @@ export interface State {
 }
 
 const initial: State = {
-  loaded: null, progress: 0, error: null, notice: null,
+  loaded: null, comparison: null, progress: 0, error: null, notice: null,
   doc: { items: [], markers: [] }, past: [], future: [],
   view: { start: 0, end: 100 }, zoomHistory: [], cursor: 0, selected: [], active: null,
   config: { scrollAction: "zoom", defaultFormat: "hex", rowHeight: 30, snapToEdges: true },
@@ -311,6 +314,8 @@ export interface Line {
   /** Index of the variable, or -1 when this run of the simulation does not have it. */
   v: number;
   bit?: number;
+  /** Set on the extra row that shows this signal in the simulation being compared with. `v` then counts in that one. */
+  other?: Loaded;
   label: string;
   /** Whether it is drawn as a curve. */
   analog: boolean;
@@ -336,9 +341,9 @@ export function lineAtRow(lines: Line[], row: number): Line | undefined {
   }
   return row < 0 ? undefined : lines[lo];
 }
-let lineCache: (Lines & { items: Item[]; loaded: Loaded | null }) | null = null;
+let lineCache: (Lines & { items: Item[]; loaded: Loaded | null; comparison: Comparison | null }) | null = null;
 export function linesOf(s: State): Lines {
-  if (lineCache?.items === s.doc.items && lineCache.loaded === s.loaded) return lineCache;
+  if (lineCache?.items === s.doc.items && lineCache.loaded === s.loaded && lineCache.comparison === s.comparison) return lineCache;
   const pinned: Line[] = [];
   const rest: Line[] = [];
   const put = (out: Line[], line: Omit<Line, "top" | "rows">) => {
@@ -354,6 +359,13 @@ export function linesOf(s: State): Lines {
     const name = variable?.name ?? item.path.split(".").pop()!;
     const kind = variable ? s.loaded!.d.kind[variable.sig] : Kind.Bit;
     put(out, { key: item.id, item, group, v, analog: !!item.analog && (kind === Kind.Vector || kind === Kind.Real), label: name + (kind === Kind.Vector ? range : "") });
+    // A signal that differs is followed by its other self.
+    if (s.comparison?.spans.has(v)) {
+      const other = s.comparison.loaded;
+      const twin = other.index.get(item.path)!;
+      const twinKind = other.d.kind[other.d.vars[twin].sig];
+      put(out, { key: `${item.id}:other`, item, group, v: twin, other, analog: !!item.analog && (twinKind === Kind.Vector || twinKind === Kind.Real), label: `in ${other.name}` });
+    }
     if (item.expanded && variable && kind === Kind.Vector) {
       const msb = variable.msb ?? variable.width - 1;
       const lsb = variable.lsb ?? 0;
@@ -368,14 +380,14 @@ export function linesOf(s: State): Lines {
     }
   }
   const rowsIn = (lines: Line[]) => (lines.length ? lines[lines.length - 1].top + lines[lines.length - 1].rows : 0);
-  lineCache = { items: s.doc.items, loaded: s.loaded, pinned, rest, pinnedRows: rowsIn(pinned), restRows: rowsIn(rest) };
+  lineCache = { items: s.doc.items, loaded: s.loaded, comparison: s.comparison, pinned, rest, pinnedRows: rowsIn(pinned), restRows: rowsIn(rest) };
   return lineCache;
 }
 export function activeLine(s: State): Line | undefined {
   if (!s.active) return undefined;
   const { id, bit } = s.active;
   const { pinned, rest } = linesOf(s);
-  const match = (l: Line) => l.item.id === id && l.bit === bit;
+  const match = (l: Line) => l.item.id === id && l.bit === bit && !l.other;
   return pinned.find(match) ?? rest.find(match);
 }
 

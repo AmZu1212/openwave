@@ -39,7 +39,7 @@ export function lineMenu(line: Line, value: string): MenuEntry[] {
     ];
   }
   const item = line.item;
-  const { loaded } = s;
+  const loaded = line.other ?? s.loaded;
   const variable = loaded && line.v >= 0 ? loaded.d.vars[line.v] : null;
   const kind = variable ? loaded!.d.kind[variable.sig] : Kind.Bit;
   const pinned = signals.every((x) => x.pinned);
@@ -90,7 +90,13 @@ export function waveMenu(time: number): MenuEntry[] {
 }
 
 export function fileMenu(): MenuEntry[] {
-  return [{ label: "Load GTKWave Layout…", icon: "layout", run: () => post({ type: "openGtkw" }) }];
+  const { comparison } = get();
+  return [
+    { label: "Compare with Another Run…", icon: "diff", run: () => post({ type: "openComparison" }) },
+    { label: "Stop Comparing", disabled: !comparison, run: () => set({ comparison: null }) },
+    { separator: true },
+    { label: "Load GTKWave Layout…", icon: "layout", run: () => post({ type: "openGtkw" }) },
+  ];
 }
 
 let lightExport = false;

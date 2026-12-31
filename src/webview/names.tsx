@@ -59,7 +59,7 @@ export function Names({ scroller }: { scroller: RefObject<HTMLDivElement | null>
     }
     const siblings = group ? group.children : get().doc.items;
     const i = siblings.findIndex((s) => s.id === item.id);
-    const after = within >= 0.5 || (line.bit !== undefined);
+    const after = within >= 0.5 || (line.bit !== undefined) || !!line.other;
     return { target: { group: group?.id ?? null, before: after ? (siblings[i + 1]?.id ?? null) : item.id }, y: top + (after ? line.rows * h : 0), inside: false };
   };
   const startDrag = (line: Line) => (e: PointerEvent<HTMLDivElement>) => {
@@ -104,8 +104,8 @@ export function Names({ scroller }: { scroller: RefObject<HTMLDivElement | null>
     const isGroup = item.type === "group";
     const value = loaded && !isGroup ? lineValue(line, loaded, cursor, config.defaultFormat) : "";
     const warning = line.v < 0 ? null : lineWarning(line, loaded!, cursor);
-    const suggestion = !isGroup && loaded && !item.names && !item.locked && line.bit === undefined ? suggestionsFor(loaded, line.v)[0] : undefined;
-    const vector = !isGroup && line.bit === undefined && line.v >= 0 && loaded!.d.kind[loaded!.d.vars[line.v].sig] === 1;
+    const suggestion = !isGroup && loaded && !item.names && !item.locked && line.bit === undefined && !line.other ? suggestionsFor(loaded, line.v)[0] : undefined;
+    const vector = !isGroup && line.bit === undefined && !line.other && line.v >= 0 && loaded!.d.kind[loaded!.d.vars[line.v].sig] === 1;
     return (
       <div
         key={line.key} role="row" aria-selected={selected} data-row={line.label} className={`name-row ${selected ? "selected" : ""} ${isGroup ? "group" : ""} ${index % 2 ? "odd" : ""}`} style={{ top: line.top * h, height: line.rows * h }}
@@ -117,7 +117,7 @@ export function Names({ scroller }: { scroller: RefObject<HTMLDivElement | null>
           openMenu(e.clientX, e.clientY, lineMenu(line, value));
         }}
       >
-        <div className="name-cell" role="gridcell" style={{ width: isGroup ? "100%" : nameWidth, paddingLeft: 4 + (group && !(item.type === "signal" && item.pinned) ? 12 : 0) + (line.bit !== undefined ? 18 : 0) }} title={isGroup ? item.name : item.path}>
+        <div className="name-cell" role="gridcell" style={{ width: isGroup ? "100%" : nameWidth, paddingLeft: 4 + (group && !(item.type === "signal" && item.pinned) ? 12 : 0) + (line.bit !== undefined || line.other ? 18 : 0) }} title={isGroup ? item.name : line.other ? `${item.path}\n${line.label}` : item.path}>
           {isGroup ? (
             <button type="button" className="twist" aria-label={item.collapsed ? "Expand group" : "Collapse group"} aria-expanded={!item.collapsed} onClick={() => patchGroup(item.id, { collapsed: !item.collapsed })}><Icon name={item.collapsed ? "chevron-right" : "chevron-down"} /></button>
           ) : vector ? (
@@ -126,13 +126,13 @@ export function Names({ scroller }: { scroller: RefObject<HTMLDivElement | null>
             <span className="twist" />
           )}
           {!isGroup && <span className="color-bar" style={{ background: line.v < 0 ? "transparent" : colorOf(line, loaded!, theme, state.preview) }} />}
-          <span className={`name ${line.v < 0 && !isGroup ? "missing" : ""}`}>{line.label}</span>
+          <span className={`name ${line.v < 0 && !isGroup ? "missing" : line.other ? "other" : ""}`}>{line.label}</span>
           {isGroup && <span className="count">{item.children.length}</span>}
           <span className="badges">
             {suggestion && <button type="button" className="badge" title={`Show state names: ${Object.values(suggestion.names).slice(0, 6).join(", ")}`} aria-label={`Show state names for ${line.label}`} onClick={() => showStates([item.id])}><Icon name="lightbulb" /></button>}
-            {!isGroup && line.bit === undefined && state.doc.clock === item.path && <span title="Used for counting cycles"><Icon name="clock-cycle" /></span>}
-            {!isGroup && line.bit === undefined && item.locked && <span title="Locked"><Icon name="lock-small" /></span>}
-            {!isGroup && line.bit === undefined && item.pinned && <span title="Pinned"><Icon name="pinned" /></span>}
+            {!isGroup && line.bit === undefined && !line.other && state.doc.clock === item.path && <span title="Used for counting cycles"><Icon name="clock-cycle" /></span>}
+            {!isGroup && line.bit === undefined && !line.other && item.locked && <span title="Locked"><Icon name="lock-small" /></span>}
+            {!isGroup && line.bit === undefined && !line.other && item.pinned && <span title="Pinned"><Icon name="pinned" /></span>}
           </span>
         </div>
         {!isGroup && <div className="value-cell" role="gridcell" style={{ width: valueWidth, color: line.v < 0 ? undefined : warning ? `var(--ow-${warning})` : colorOf(line, loaded!, theme, state.preview) }} title={value}>{value}</div>}

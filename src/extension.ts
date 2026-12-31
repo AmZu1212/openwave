@@ -67,6 +67,16 @@ class Viewer implements vscode.CustomReadonlyEditorProvider {
             return this.context.globalState.update("recentColors", m.colors);
           case "error":
             return void vscode.window.showErrorMessage(`OpenWave: ${m.message}`);
+          case "openComparison": {
+            const [file] = (await vscode.window.showOpenDialog({ defaultUri: vscode.Uri.joinPath(uri, ".."), filters: { Waveforms: ["vcd", "fst"] }, title: `Compare ${name} with`, openLabel: "Compare" })) ?? [];
+            if (!file) return;
+            try {
+              post({ type: "comparison", name: file.path.split("/").pop() ?? "", bytes: new Uint8Array(await vscode.workspace.fs.readFile(file)) });
+            } catch (error) {
+              void vscode.window.showErrorMessage(`OpenWave could not read the file: ${message(error)}`);
+            }
+            return;
+          }
           case "openGtkw": {
             const [file] = (await vscode.window.showOpenDialog({ defaultUri: vscode.Uri.joinPath(uri, ".."), filters: { "GTKWave layouts": ["gtkw", "sav"] }, title: "Load GTKWave Layout", openLabel: "Load" })) ?? [];
             if (!file) return;

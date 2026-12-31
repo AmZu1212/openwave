@@ -22,6 +22,9 @@ export const PALETTE = [
 export const X_COLOR = { dark: "#ff4d4d", light: "#cc2222" };
 export const Z_COLOR = { dark: "#f2c744", light: "#947000" };
 
+/** Marks the times at which two simulations differ. */
+export const DIFFERENCE_COLOR = { dark: "#ff7ac6", light: "#c4297f" };
+
 export const MARKER_COLORS = ["orange", "pink", "cyan", "purple", "yellow", "blue", "red", "green"];
 
 /** Stored colors are palette names, which adapt to the background, or exact #rrggbb values, which do not. */
