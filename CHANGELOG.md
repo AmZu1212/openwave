@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 1.0.0
 
 - Opens `.fst` files, including the state names and text some simulators store in them.
 - Opens `.ghw` files from GHDL, with VHDL state names, records, arrays, integers and times.

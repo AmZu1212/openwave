@@ -1,6 +1,6 @@
 # Try it yourself
 
-Install `releases/openwave-0.2.0.vsix` (Extensions view > `...` > Install from VSIX), reload VS Code, and open this folder. Each step says what you should see.
+Install `releases/openwave-1.0.0.vsix` (Extensions view > `...` > Install from VSIX), reload VS Code, and open this folder. Each step says what you should see.
 
 ## FST files
 
