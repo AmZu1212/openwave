@@ -17,7 +17,6 @@
     "url": "https://github.com/AmZu1212/openwave/issues"
   },
   "icon": "media/icon.png",
-  "preview": true,
   "private": true,
   "engines": {
     "vscode": "^1.90.0"
