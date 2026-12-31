@@ -6,7 +6,7 @@ import { exportView } from "./export";
 import { post } from "./host";
 import {
   addMarker, addSignals, edit, get, groupSelection, patchGroup, patchMarker, patchSignals, removeItems, removeMarker, removePaths, set, setClock,
-  shownNames, showStates, statesOf, targets, ungroup, type Line, type Marker, type MenuEntry, type SignalItem,
+  formatOf, shownNames, showStates, statesOf, targets, ungroup, type Line, type Marker, type MenuEntry, type SignalItem,
 } from "./store";
 import { fit, setCursor, zoomToMarkers } from "./view";
 
@@ -51,7 +51,7 @@ export function lineMenu(line: Line, value: string): MenuEntry[] {
     {
       label: "Format", icon: "symbol-numeric", disabled: locked || kind !== Kind.Vector,
       submenu: [
-        ...FORMATS.map((f) => ({ label: f.label, checked: !shownNames(item) && (item.format ?? s.config.defaultFormat) === f.id, run: () => patchSignals(ids, { format: f.id, numeric: true }) })),
+        ...FORMATS.map((f) => ({ label: f.label, checked: !shownNames(item) && formatOf(item, s.config.defaultFormat) === f.id, run: () => patchSignals(ids, { format: f.id, numeric: true }) })),
         { separator: true },
         { label: "States", key: states.length ? undefined : "none found", disabled: !states.length, checked: !!shownNames(item), run: () => showStates(ids) },
       ],

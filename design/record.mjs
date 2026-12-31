@@ -204,7 +204,6 @@ const clips = {
     await s.row("clk").click(); await p.keyboard.press("Control+a"); await p.keyboard.press("Delete");
     for (const n of ["volts", "adc", "fifo_level", "dac"]) { await p.locator("#search").fill(n); await p.waitForTimeout(200); await p.locator(".tree-row", { hasText: n }).first().click(); }
     await p.locator("#search").fill("");
-    await s.row("adc [11:0]").click({ button: "right" }); await s.item("Format").click(); await s.item("Unsigned Decimal").click();
     await p.locator("[aria-label='Signal bay']").click();
     await p.mouse.click(...(await s.wave(1800000, 6))); await p.keyboard.press("Escape"); await p.waitForTimeout(200);
     await s.hold(0.9);

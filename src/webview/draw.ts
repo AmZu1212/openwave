@@ -4,7 +4,7 @@ import { hasFloating, hasUnknown, isConstant, Kind, sampleAt } from "../core/mod
 import { formatNumber, formatTime, niceStep, unitFor } from "../core/time";
 import { traceOf, type Trace } from "../core/trace";
 import { DIFFERENCE_COLOR, resolveColor, X_COLOR, Z_COLOR } from "./palette";
-import { lineAtRow, linesOf, shownNames, type Line, type Loaded, type SignalItem, type State, type View } from "./store";
+import { formatOf, lineAtRow, linesOf, shownNames, type Line, type Loaded, type SignalItem, type State, type View } from "./store";
 
 /** The part of the 2D canvas API that drawing uses. SVG export implements it too. */
 export interface Ctx {
@@ -370,7 +370,7 @@ export function lineValue(line: Line, loaded: Loaded, time: number, format: Form
   const t = lineTrace(line, loaded);
   if (!t) return "";
   const item = line.item as SignalItem;
-  return valueText(t.d, t.sig, sampleAt(t.d, t.sig, time), item.format ?? format, undefined, line.bit === undefined ? shownNames(item) : undefined);
+  return valueText(t.d, t.sig, sampleAt(t.d, t.sig, time), formatOf(item, format), undefined, line.bit === undefined ? shownNames(item) : undefined);
 }
 
 /** Whether the value at a time contains X, or otherwise Z. */
@@ -493,7 +493,7 @@ export function drawScene(ctx: Ctx, s: Scene) {
       const trace = lineTrace(line, loaded);
       if (trace) {
         const item = line.item as SignalItem;
-        const paint: Paint = { color: colorOf(line, loaded, theme, state.preview), theme, format: item.format ?? state.config.defaultFormat, names: shownNames(item), charWidth };
+        const paint: Paint = { color: colorOf(line, loaded, theme, state.preview), theme, format: formatOf(item, state.config.defaultFormat), names: shownNames(item), charWidth };
         if (line.analog) drawAnalog(ctx, trace, view, left, plot, y, h, paint, item.analog!);
         else (isBus(line, loaded) ? drawBus : drawBit)(ctx, trace, view, left, plot, y, h, paint);
       } else {

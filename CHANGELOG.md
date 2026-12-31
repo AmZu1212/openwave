@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Signals in the analog view show decimal values instead of hexadecimal, unless you picked a format yourself.
+
 ## 1.0.0
 
 - Opens `.fst` files, including the state names and text some simulators store in them.

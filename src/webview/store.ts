@@ -300,6 +300,8 @@ export function setClock(path: string | undefined) {
   edit((doc) => ({ ...doc, clock: path }));
 }
 
+/** The number format a signal is shown in. A curve is read as a number, so without a format of its own it shows decimals. */
+export const formatOf = (item: SignalItem, fallback: Format): Format => item.format ?? (item.analog && !["signed", "unsigned", "float"].includes(fallback) ? "unsigned" : fallback);
 /** The names in use, if the signal is showing states. */
 export const shownNames = (item: SignalItem) => (item.numeric ? undefined : item.names);
 /** Names a signal could show: its own, or the best match from the file. */

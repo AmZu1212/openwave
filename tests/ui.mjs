@@ -404,6 +404,16 @@ xs
     for (const label of ["volts", "adc [11:0]", "filtered [15:0]", "sawtooth [7:0]", "fifo_level [4:0]", "dac [7:0]"]) await h.menu(label, "Analog", label === "fifo_level [4:0]" ? "Steps" : "Lines");
     assert.equal(await tall("volts"), 3 * H);
     assert.equal(await tall("clk"), H);
+    // Curves show decimals by themselves, but a format that was picked stays.
+    const adc = "adc [11:0]";
+    assert.match(await h.value(adc), /^\d+$/);
+    await h.menu(adc, "Format", "Hexadecimal");
+    assert.match(await h.value(adc), /^0x/);
+    await p.keyboard.press("Control+z");
+    assert.match(await h.value(adc), /^\d+$/);
+    await h.menu(adc, "Analog", "Off");
+    assert.match(await h.value(adc), /^0x/, "back to the usual format");
+    await p.keyboard.press("Control+z");
     await h.menu("filtered [15:0]", "Format", "Signed Decimal");
     // Rows and waves stay lined up: clicking the wave of a signal below tall rows selects that signal.
     const row = await h.row("dac [7:0]").boundingBox(), b = await h.box();
