@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { waveformPaths } from "./core/gtkw";
 import { pageHtml } from "./html";
 import type { Config, HostMessage, WebviewMessage } from "./protocol";
 
@@ -21,6 +22,7 @@ function readConfig(uri: vscode.Uri): Config {
   };
 }
 
+const baseName = (uri: vscode.Uri) => uri.path.split("/").pop() ?? "";
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Every open file has its own panel, worker and state, so several files can be open side by side. */
@@ -31,11 +33,55 @@ class Viewer implements vscode.CustomReadonlyEditorProvider {
     return { uri, dispose() {} };
   }
 
-  resolveCustomEditor(document: vscode.CustomDocument, panel: vscode.WebviewPanel) {
-    const { uri } = document;
+  async resolveCustomEditor({ uri }: vscode.CustomDocument, panel: vscode.WebviewPanel) {
+    if (!/\.gtkw$/i.test(uri.path)) return this.show(uri, uri, panel);
+    // A GTKWave layout holds no waves itself, so find the waveform that belongs to it.
+    let closed = false;
+    panel.onDidDispose(() => (closed = true));
+    const waves = await this.findWaves(uri);
+    if (closed) return;
+    if (waves) return this.show(waves, uri, panel);
+    panel.webview.html = `<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'"><p>This GTKWave layout needs its waveform, which was not found. Use the button in the message to choose the .vcd or .fst file.</p>`;
+    const choose = "Choose Waveform...";
+    void vscode.window.showWarningMessage(`OpenWave could not find the waveform for ${baseName(uri)}.`, choose).then(async (answer) => {
+      if (answer !== choose) return;
+      const [file] = (await vscode.window.showOpenDialog({ defaultUri: vscode.Uri.joinPath(uri, ".."), filters: { Waveforms: ["vcd", "fst"] }, title: `Waveform for ${baseName(uri)}`, openLabel: "Open" })) ?? [];
+      if (!file || closed) return;
+      await this.context.workspaceState.update(`waves:${uri.toString()}`, file.toString());
+      this.show(file, uri, panel);
+    });
+  }
+
+  /** The file chosen earlier for this layout, or the first of the likely places that has one. */
+  private async findWaves(layout: vscode.Uri): Promise<vscode.Uri | undefined> {
+    const chosen = this.context.workspaceState.get<string>(`waves:${layout.toString()}`);
+    const candidates = chosen ? [vscode.Uri.parse(chosen)] : [];
+    try {
+      const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(layout));
+      for (const path of waveformPaths(text, baseName(layout))) {
+        const absolute = /^([a-z]:)?[\\/]/i.test(path);
+        candidates.push(absolute ? (layout.scheme === "file" ? vscode.Uri.file(path) : layout.with({ path: path.replace(/\\/g, "/") })) : vscode.Uri.joinPath(layout, "..", path.replace(/\\/g, "/")));
+      }
+    } catch {
+      // Nothing to go by. The user is asked for the file.
+    }
+    for (const uri of candidates) {
+      try {
+        if ((await vscode.workspace.fs.stat(uri)).type & vscode.FileType.File) return uri;
+      } catch {
+        // Not there.
+      }
+    }
+  }
+
+  /** Shows the waves in `uri`. `opened` is the file the tab is for: the same one, or a GTKWave layout for it. */
+  private show(uri: vscode.Uri, opened: vscode.Uri, panel: vscode.WebviewPanel) {
     const { webview } = panel;
-    const name = uri.path.split("/").pop() ?? "waveform.vcd";
-    const layoutKey = `layout:${uri.toString()}`;
+    const name = baseName(uri) || "waveform.vcd";
+    const layoutKey = `layout:${opened.toString()}`;
+    const appliedKey = `applied:${opened.toString()}`;
+    /** When the GTKWave layout was last changed. It is applied once, and again after GTKWave saves it anew. */
+    let changedAt: number | undefined;
     const dist = vscode.Uri.joinPath(this.context.extensionUri, "dist");
     const subscriptions: vscode.Disposable[] = [];
     let disposed = false;
@@ -45,8 +91,13 @@ class Viewer implements vscode.CustomReadonlyEditorProvider {
       try {
         // On the desktop this is a Node Buffer, which webview messages would turn into JSON. Plain bytes stay binary.
         const bytes = new Uint8Array(await vscode.workspace.fs.readFile(uri));
+        let gtkw: { name: string; text: string } | undefined;
+        if (opened !== uri && !reload) {
+          changedAt = (await vscode.workspace.fs.stat(opened)).mtime;
+          if (this.context.workspaceState.get(appliedKey) !== changedAt) gtkw = { name: baseName(opened), text: new TextDecoder().decode(await vscode.workspace.fs.readFile(opened)) };
+        }
         post({
-          type: "file", name, bytes, reload, config: readConfig(uri),
+          type: "file", name, bytes, reload, gtkw, config: readConfig(uri),
           layout: this.context.workspaceState.get(layoutKey),
           recentColors: this.context.globalState.get("recentColors"),
         });
@@ -62,6 +113,7 @@ class Viewer implements vscode.CustomReadonlyEditorProvider {
           case "ready":
             return sendFile(false);
           case "layout":
+            if (changedAt !== undefined) await this.context.workspaceState.update(appliedKey, changedAt);
             return this.context.workspaceState.update(layoutKey, m.layout);
           case "recentColors":
             return this.context.globalState.update("recentColors", m.colors);

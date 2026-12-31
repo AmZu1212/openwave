@@ -83,6 +83,20 @@
         }
       },
       {
+        "id": "gtkw",
+        "aliases": [
+          "GTKWave Layout",
+          "GTKW"
+        ],
+        "extensions": [
+          ".gtkw"
+        ],
+        "icon": {
+          "light": "./media/vcd-light.svg",
+          "dark": "./media/vcd-dark.svg"
+        }
+      },
+      {
         "id": "wavedump",
         "icon": {
           "light": "./media/vcd-light.svg",
@@ -100,6 +114,9 @@
           },
           {
             "filenamePattern": "*.fst"
+          },
+          {
+            "filenamePattern": "*.gtkw"
           }
         ],
         "priority": "default"

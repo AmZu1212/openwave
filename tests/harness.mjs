@@ -33,7 +33,7 @@ origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 
 export const config = { scrollAction: "zoom", defaultFormat: "hex", rowHeight: 30, snapToEdges: true };
-export async function open(file, { theme = "dark", layout, size = { width: 1280, height: 760 }, scale = 1 } = {}) {
+export async function open(file, { theme = "dark", layout, extra = {}, size = { width: 1280, height: 760 }, scale = 1 } = {}) {
   const context = await browser.newContext({ viewport: size, deviceScaleFactor: scale, reducedMotion: "reduce" });
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
   const page = await context.newPage();
@@ -51,7 +51,7 @@ export async function open(file, { theme = "dark", layout, size = { width: 1280,
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     window.postMessage({ type: "file", name: "test.vcd", bytes, reload: false, ...extra }, "*");
   }, { data: Buffer.from(text).toString("base64"), extra: { config, layout, ...extra } });
-  await send(typeof file === "string" && !file.includes("\n") ? readFileSync(file) : file);
+  await send(typeof file === "string" && !file.includes("\n") ? readFileSync(file) : file, extra);
   await page.waitForSelector(".app, [role=alert]", { timeout: 20000 });
   await page.waitForTimeout(150);
   /** The layout as OpenWave last saved it. */

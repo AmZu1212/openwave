@@ -25,6 +25,16 @@ export interface Gtkw {
 const Flag = { Decimal: 2, Binary: 3, Octal: 4, Hex: 1, Invert: 6, Reverse: 7, Blank: 9, Signed: 10, Ascii: 11, Steps: 15, Lines: 16, Real: 18, Closed: 22, GroupBegin: 23, GroupEnd: 24 } as const;
 const COLORS = [undefined, "red", "orange", "yellow", "green", "blue", "purple", "lavender"];
 
+/** Where the waveform of a save file can be, best guess first: the path it names, then files next to it. */
+export function waveformPaths(text: string, name: string): string[] {
+  const named = /^\[dumpfile\]\s*"(.*)"\s*$/m.exec(text)?.[1] ?? "";
+  const stem = name.replace(/\.[^.]*$/, "");
+  const beside = named.split(/[\\/]/).pop() ?? "";
+  // A path on another computer is skipped, so that opening a file never contacts a server.
+  const paths = [/^[\\/]{2}/.test(named) || named === "(null)" ? "" : named, beside === "(null)" ? "" : beside, `${stem}.vcd`, `${stem}.fst`];
+  return [...new Set(paths.filter(Boolean))];
+}
+
 export function parseGtkw(text: string): Gtkw {
   const out: Gtkw = { items: [], markers: [], cursor: null, altered: 0 };
   const names = new Map<string, string>();

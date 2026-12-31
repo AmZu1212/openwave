@@ -29,10 +29,11 @@ Install `releases/openwave-0.2.0.vsix` (Extensions view > `...` > Install from V
 
 ## GTKWave layouts
 
-1. In `fsm.vcd`, choose the folder button > **Load GTKWave Layout...** and pick `fsm.gtkw`.
-2. You get a red `clk`, the groups Control and Data, and the markers Start and C. A message says one signal is not in this file. That is on purpose.
-3. Press Ctrl+Z once. Your own layout is back.
-4. If you have `.gtkw` files of your own, try them with their simulations.
+1. Click `fsm.gtkw`, which has the wave icon too. It opens `fsm.vcd` with the layout below.
+2. You can also load it into an open file. In `fsm.vcd`, choose the folder button > **Load GTKWave Layout...** and pick `fsm.gtkw`.
+3. Both ways, you get a red `clk`, the groups Control and Data, and the markers Start and C. A message says one signal is not in this file. That is on purpose.
+4. After loading it into `fsm.vcd`, press Ctrl+Z once. Your own layout is back.
+5. If you have `.gtkw` files of your own, try them with their simulations.
 
 ## Quick check that nothing old broke
 

@@ -455,6 +455,13 @@ xs
     await send("@28\nother.clk\n"); await p.waitForTimeout(80);
     assert.deepEqual(await h.names(), before, "a layout for another design changes nothing");
     assert.match(await p.locator(".notice").innerText(), /None of the signals/);
+    // Clicking a .gtkw file in VS Code sends the waveform and the layout together.
+    const gtkw = { name: "fsm.gtkw", text: readFileSync("test-files/fsm.gtkw", "utf8") };
+    const both = await open("test-files/fsm.vcd", { extra: { gtkw } });
+    assert.deepEqual(await helpers(both).names(), ["clk", "Control", "state [1:0]", "start", "Data", "ready", "done"]);
+    assert.ok(await both.page.locator("[aria-label^='Undo']").isDisabled(), "the layout is the starting point, not a change");
+    assert.deepEqual(both.problems, []);
+    await both.close();
     return t;
   },
   async "comparing with another run"() {

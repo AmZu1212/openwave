@@ -53,6 +53,10 @@ function load(m: Extract<HostMessage, { type: "file" }>) {
       return;
     }
     show(e.data.data, m.name, first ? (m.layout as Layout | undefined) : undefined, first);
+    if (first && m.gtkw) {
+      applyGtkw(m.gtkw.text, m.gtkw.name);
+      set({ past: [] });
+    }
   };
   worker.onerror = (e) => first && set({ error: e.message || "The file could not be read." });
   try {

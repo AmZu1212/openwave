@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { levelsOf, rangeOf } from "../src/core/analog";
 import { alignTimes, differences } from "../src/core/compare";
 import { bitsText, formatBits, parseValue, valueText } from "../src/core/format";
-import { parseGtkw } from "../src/core/gtkw";
+import { parseGtkw, waveformPaths } from "../src/core/gtkw";
 import { hasFloating, hasUnknown, isConstant, sampleAt, varPath, type WaveData } from "../src/core/model";
 import { suggestNames } from "../src/core/states";
 import { formatTime, niceStep, parseTime } from "../src/core/time";
@@ -193,6 +193,16 @@ describe("analog levels", () => {
 });
 
 describe("GTKWave layouts", () => {
+  it("knows where the waveform can be", () => {
+    const at = (path: string) => waveformPaths(`[*]\r\n[dumpfile] "${path}"\r\n[timestart] 0\r\n`, "my.view.gtkw");
+    expect(at("fsm.vcd")).toEqual(["fsm.vcd", "my.view.vcd", "my.view.fst"]);
+    expect(at("/home/me/sim/a.fst")).toEqual(["/home/me/sim/a.fst", "a.fst", "my.view.vcd", "my.view.fst"]);
+    expect(at("C:\\sim\\a.vcd").slice(0, 2)).toEqual(["C:\\sim\\a.vcd", "a.vcd"]);
+    expect(at("\\\\server\\share\\a.vcd")[0]).toBe("a.vcd");
+    expect(at("//server/share/a.vcd")[0]).toBe("a.vcd");
+    expect(at("(null)")).toEqual(["my.view.vcd", "my.view.fst"]);
+    expect(waveformPaths("@28\ntop.clk\n", "x.gtkw")).toEqual(["x.vcd", "x.fst"]);
+  });
   const text = readFileSync(new URL("../test-files/fsm.gtkw", import.meta.url), "utf8");
   it("reads signals, groups, colors, formats, markers and the cursor", () => {
     const g = parseGtkw(text);

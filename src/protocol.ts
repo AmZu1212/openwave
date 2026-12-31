@@ -7,7 +7,7 @@ export interface Config {
   snapToEdges: boolean;
 }
 export type HostMessage =
-  | { type: "file"; name: string; bytes: Uint8Array; config: Config; layout?: unknown; recentColors?: string[]; reload: boolean }
+  | { type: "file"; name: string; bytes: Uint8Array; config: Config; layout?: unknown; recentColors?: string[]; reload: boolean; /** A GTKWave layout to show the file with. */ gtkw?: { name: string; text: string } }
   | { type: "config"; config: Config }
   | { type: "failed"; message: string }
   | { type: "saved"; name: string }

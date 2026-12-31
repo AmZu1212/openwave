@@ -123,7 +123,7 @@ Writing a document? Turn on **Light Background in Images** and the export fits r
 | **Arrange** | Reorder, group, pin and lock signals, and split a bus into its bits |
 | **Undo** | <kbd>Ctrl</kbd> + <kbd>Z</kbd> and <kbd>Ctrl</kbd> + <kbd>Y</kbd> work for signals, colors and markers |
 | **Live reload** | Run the simulation again and the waves update, keeping your layout |
-| **GTKWave layouts** | Load a `.gtkw` file and get its signals, groups, colors, formats and markers |
+| **GTKWave layouts** | Click a `.gtkw` file to open its waveform with the same signals, groups, colors, formats and markers |
 | **Saved layouts** | Close a file and come back to it just as you left it |
 
 ## Shortcuts
