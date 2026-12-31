@@ -20,8 +20,6 @@ npm run package      # type check, build, and create releases/openwave-<version>
 | `node tests/speed.mjs` | Loading and drawing a large file | Microsoft Edge |
 | `gh workflow run test.yml` | Core and interface tests on Linux and Mac, on GitHub | GitHub CLI |
 
-`test-files/TRY-IT.md` is a checklist for trying everything by hand.
-
 ## Pictures
 
 | Command | Makes |
