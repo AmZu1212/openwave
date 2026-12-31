@@ -1,0 +1,20 @@
+name: Report a bug
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: "What happened?"
+      description: "What did you do, and what did you expect instead? Screenshots help."
+    validations: { required: true }
+  - type: input
+    attributes:
+      label: "Simulator"
+      placeholder: "Icarus, Verilator, Questa, Vivado, GHDL ..."
+  - type: input
+    attributes:
+      label: "Versions"
+      placeholder: "OpenWave 0.1.13, VS Code 1.151, Windows 11"
+  - type: markdown
+    attributes:
+      value: "Issues are public. Please do not attach waveforms from confidential designs."

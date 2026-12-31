@@ -1,0 +1,9 @@
+name: Suggest an idea
+description: A feature or improvement you would like
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: "What would you like OpenWave to do?"
+      description: "What would it help you with?"
+    validations: { required: true }
