@@ -2,7 +2,7 @@
   "name": "openwave",
   "displayName": "OpenWave",
   "description": "A fast, modern VCD waveform viewer for Verilog, SystemVerilog and VHDL simulations, right inside VS Code.",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "publisher": "AmirZehavi",
   "author": {
     "name": "Amir Zehavi"
@@ -17,6 +17,7 @@
     "url": "https://github.com/AmZu1212/openwave/issues"
   },
   "icon": "media/icon.png",
+  "preview": true,
   "private": true,
   "engines": {
     "vscode": "^1.90.0"

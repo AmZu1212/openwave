@@ -1,0 +1,19 @@
+# Changelog
+
+## 0.1.15
+
+- Added this changelog.
+- OpenWave is now labeled as a preview while it is tested with files from more simulators. If a file does not open correctly, [tell me here](https://github.com/AmZu1212/openwave/issues).
+
+## 0.1.14
+
+First public release.
+
+- Opens `.vcd` files in a viewer that follows your VS Code theme.
+- Zooming with the mouse wheel, by dragging on the ruler, or to fit, with a way back to the previous zoom.
+- Named and colored markers, with the distance to the cursor.
+- Clock cycle counting.
+- State names instead of numbers.
+- Unknown values in red and floating values in yellow.
+- Images of the view, copied or saved as PNG or SVG.
+- Reloads when the simulation is run again, and remembers your layout for each file.

@@ -1,6 +1,7 @@
 /** Creates the .vsix. The details page loads its pictures from the public repository, so without one they are left out. */
 import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+mkdirSync("releases", { recursive: true });
 let options = "";
 if (!JSON.parse(readFileSync("package.json", "utf8")).repository) {
   mkdirSync("test-output", { recursive: true });
@@ -8,4 +9,4 @@ if (!JSON.parse(readFileSync("package.json", "utf8")).repository) {
   options = "--allow-missing-repository --readme-path test-output/README.md";
   console.log("No repository in package.json: the README pictures are left out of the package.");
 }
-execSync(`npx vsce package --no-dependencies --skip-license ${options}`, { stdio: "inherit" });
+execSync(`npx vsce package --out releases --no-dependencies --skip-license ${options}`, { stdio: "inherit" });
