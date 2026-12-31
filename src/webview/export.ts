@@ -19,10 +19,10 @@ export async function exportView(kind: ExportKind, light: boolean) {
   const { loaded } = state;
   if (!loaded) return;
   const theme = { ...readTheme(), ...(light ? LIGHT_EXPORT : {}) };
-  const { pinned, rest } = linesOf(state);
+  const { pinnedRows, restRows } = linesOf(state);
   const columns = { names: Math.max(120, state.nameWidth), values: state.valueWidth };
   const width = Math.round(columns.names + columns.values + Math.max(400, plot.width));
-  const height = RULER + (pinned.length + rest.length) * state.config.rowHeight + 1;
+  const height = RULER + (pinnedRows + restRows) * state.config.rowHeight + 1;
   const scene = { state, loaded, theme, width, height, scroll: 0, charWidth: monoWidth(theme.mono), range: null, columns };
   try {
     if (kind === "svg") {

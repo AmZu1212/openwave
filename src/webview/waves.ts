@@ -5,7 +5,7 @@ import { nearestEdge } from "../core/trace";
 import { drawScene, flagRect, lineTrace, lineValue, RULER, rulerTicks, timeAt, xOf } from "./draw";
 import { monoWidth } from "./export";
 import { lineMenu, markerInfo, markerMenu, openMenu, waveMenu } from "./menus";
-import { activeLine, edit, get, linesOf, set, shownNames, subscribe, type Doc, type Line, type SignalItem } from "./store";
+import { activeLine, edit, get, lineAtRow, linesOf, set, shownNames, subscribe, type Doc, type Line, type SignalItem } from "./store";
 import { onTheme, readTheme } from "./theme";
 import { fullView, isFit, panBy, plot, rememberView, setCursor, setView, zoomAt, zoomTo } from "./view";
 
@@ -58,11 +58,11 @@ export function mountWaves(canvas: HTMLCanvasElement, scroller: HTMLElement): ()
     return { x: e.clientX - box.left, y: e.clientY - box.top };
   };
   const lineAt = (y: number): Line | undefined => {
-    const { pinned, rest } = linesOf(get());
+    const { pinned, rest, pinnedRows } = linesOf(get());
     const h = get().config.rowHeight;
-    const p = Math.floor((y - RULER) / h);
     if (y < RULER) return undefined;
-    return p < pinned.length ? pinned[p] : rest[Math.floor((y - RULER - pinned.length * h + scroller.scrollTop) / h)];
+    const row = (y - RULER) / h;
+    return row < pinnedRows ? lineAtRow(pinned, row) : lineAtRow(rest, row - pinnedRows + scroller.scrollTop / h);
   };
   /** The time under the pointer, pulled to a nearby edge of the given signal, or else to a nearby line on the ruler. */
   const pick = (x: number, line: Line | undefined, free: boolean): number => {

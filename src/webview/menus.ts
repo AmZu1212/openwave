@@ -5,7 +5,7 @@ import { cyclesBetween } from "../core/trace";
 import { exportView } from "./export";
 import {
   addMarker, addSignals, edit, get, groupSelection, patchGroup, patchMarker, patchSignals, removeItems, removeMarker, removePaths, set, setClock,
-  shownNames, showStates, statesOf, targets, ungroup, type Line, type Marker, type MenuEntry,
+  shownNames, showStates, statesOf, targets, ungroup, type Line, type Marker, type MenuEntry, type SignalItem,
 } from "./store";
 import { fit, setCursor, zoomToMarkers } from "./view";
 
@@ -43,6 +43,8 @@ export function lineMenu(line: Line, value: string): MenuEntry[] {
   const kind = variable ? loaded!.d.kind[variable.sig] : Kind.Bit;
   const pinned = signals.every((x) => x.pinned);
   const states = free.filter(statesOf);
+  const curve = kind === Kind.Vector || kind === Kind.Real;
+  const analog = (label: string, style: SignalItem["analog"]): MenuEntry => ({ label, checked: item.analog === style, run: () => patchSignals(ids, { analog: style }) });
   const isClock = s.doc.clock === item.path;
   return [
     {
@@ -53,6 +55,7 @@ export function lineMenu(line: Line, value: string): MenuEntry[] {
         { label: "States", key: states.length ? undefined : "none found", disabled: !states.length, checked: !!shownNames(item), run: () => showStates(ids) },
       ],
     },
+    { label: "Analog", icon: "graph-line", disabled: locked || !curve, submenu: [analog("Off", undefined), analog("Steps", "steps"), analog("Lines", "lines")] },
     color,
     { label: "Name Values…", icon: "tag", disabled: !variable || locked || kind > Kind.Vector || ids.length > 1, run: () => set({ dialog: { kind: "names", id: item.id } }) },
     ...(kind === Kind.Vector ? [{ label: item.expanded ? "Collapse Bits" : "Expand Bits", icon: "list-tree", run: () => patchSignals([item.id], { expanded: item.expanded ? undefined : true }) }] : []),

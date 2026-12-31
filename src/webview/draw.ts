@@ -1,9 +1,10 @@
+import { levelsOf, rangeOf, type Reading } from "../core/analog";
 import { valueText, type Format } from "../core/format";
 import { hasFloating, hasUnknown, isConstant, Kind, sampleAt } from "../core/model";
 import { formatNumber, formatTime, niceStep, unitFor } from "../core/time";
 import { traceOf, type Trace } from "../core/trace";
 import { resolveColor, X_COLOR, Z_COLOR } from "./palette";
-import { linesOf, shownNames, type Line, type Loaded, type SignalItem, type State, type View } from "./store";
+import { lineAtRow, linesOf, shownNames, type Line, type Loaded, type SignalItem, type State, type View } from "./store";
 
 /** The part of the 2D canvas API that drawing uses. SVG export implements it too. */
 export interface Ctx {
@@ -231,6 +232,98 @@ function drawBus(ctx: Ctx, t: Trace, view: View, left: number, width: number, y:
   }
 }
 
+/** How the chosen number format reads as a number: signed and floating point as themselves, everything else as unsigned. */
+const readingOf = (format: Format, width: number): Reading => (format === "signed" ? "signed" : format === "float" && (width === 16 || width === 32 || width === 64) ? "float" : "unsigned");
+const short = (v: number) => (Math.abs(v) >= 1e6 || (v !== 0 && Math.abs(v) < 1e-3) ? v.toExponential(2).replace("e+", "e") : String(+v.toPrecision(5)));
+
+/** Draws values as a curve, scaled to the signal's lowest and highest value in the whole simulation, so it stays put while moving around. */
+function drawAnalog(ctx: Ctx, t: Trace, view: View, left: number, width: number, y: number, h: number, p: Paint, style: "steps" | "lines") {
+  const { d, sig } = t;
+  const levels = levelsOf(d, sig, readingOf(p.format, d.width[sig]));
+  const first = d.first[sig];
+  const count = d.first[sig + 1] - first;
+  if (!count) return;
+  const top = y + 7;
+  const bottom = y + h - 7;
+  const flat = !(levels.high > levels.low);
+  const level = (v: number) => (flat ? (top + bottom) / 2 : bottom - ((v - levels.low) / (levels.high - levels.low)) * (bottom - top));
+  const x = (time: number) => xOf(time, view, left, width);
+  const red = p.theme.light ? X_COLOR.light : X_COLOR.dark;
+  const yellow = p.theme.light ? Z_COLOR.light : Z_COLOR.dark;
+  const from = Math.max(0, sampleAt(d, sig, view.start) - first);
+  const to = Math.min(count - 1, sampleAt(d, sig, view.end) - first + 1);
+  const unknown: { x0: number; x1: number; x: boolean }[] = [];
+
+  if (levels.low < 0 && levels.high > 0) {
+    ctx.strokeStyle = p.theme.muted;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.5;
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    ctx.moveTo(left, Math.round(level(0)) + 0.5); ctx.lineTo(left + width, Math.round(level(0)) + 0.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = p.color;
+  ctx.lineWidth = p.theme.highContrast ? 2 : 1.5;
+  ctx.beginPath();
+  let pen = false;
+  if (to - from > 2 * width) {
+    // More changes than pixels: each column shows the full range it covers, so no peak is lost.
+    let i = from;
+    for (let column = 0; column < width && i < count; column++) {
+      const next = Math.max(i, sampleAt(d, sig, timeAt(left + column + 1, view, left, width), first + i) - first);
+      const range = rangeOf(levels, i, next);
+      if (range) {
+        const at = left + column + 0.5;
+        if (pen) ctx.lineTo(at, level(range[0]));
+        else ctx.moveTo(at, level(range[0]));
+        ctx.lineTo(at, Math.min(level(range[1]), level(range[0]) - 0.5));
+      }
+      pen = !!range;
+      if (d.kind[sig] !== Kind.Real && hasUnknown(d, sig, first + i, first + next)) unknown.push({ x0: left + column, x1: left + column + 1, x: true });
+      i = next;
+    }
+  } else {
+    for (let i = from; i <= to; i++) {
+      const v = levels.values[i];
+      const x0 = x(d.times[first + i]);
+      const x1 = i + 1 < count ? x(d.times[first + i + 1]) : Math.max(x(d.end), x0 + 5);
+      if (Number.isNaN(v)) {
+        unknown.push({ x0, x1, x: d.kind[sig] === Kind.Real || hasUnknown(d, sig, first + i, first + i) });
+        pen = false;
+        continue;
+      }
+      if (pen) ctx.lineTo(x0, level(v));
+      else ctx.moveTo(x0, level(v));
+      // The last value lasts to the end, and one before an unknown value lasts until that starts.
+      if (style === "steps" || i + 1 >= count || Number.isNaN(levels.values[i + 1])) ctx.lineTo(x1, level(v));
+      pen = true;
+    }
+  }
+  ctx.stroke();
+  for (const u of unknown) {
+    ctx.fillStyle = u.x ? red : yellow;
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(u.x0, top, Math.max(1, u.x1 - u.x0), bottom - top);
+  }
+  ctx.globalAlpha = 1;
+  if (h < 50 || levels.low > levels.high) return;
+  ctx.font = `10px ${p.theme.mono}`;
+  ctx.textAlign = "left";
+  const labels = flat ? [[levels.low, (top + bottom) / 2 - 8]] : [[levels.high, top + 4], [levels.low, bottom - 4]];
+  for (const [v, at] of labels) {
+    const text = short(v);
+    ctx.fillStyle = p.theme.background;
+    ctx.globalAlpha = 0.75;
+    ctx.fillRect(left + 3, at - 6, text.length * p.charWidth * 0.85 + 4, 12);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = p.theme.muted;
+    ctx.fillText(text, left + 5, at);
+  }
+}
+
 /** Whether a line is drawn as a bus. A single bit with named values is, so the names have room. */
 function isBus(line: Line, loaded: Loaded): boolean {
   const kind = loaded.d.kind[loaded.d.vars[line.v].sig];
@@ -313,8 +406,8 @@ export function drawScene(ctx: Ctx, s: Scene) {
   const plot = width - left;
   const x = (t: number) => xOf(t, view, left, plot);
   const rowHeight = state.config.rowHeight;
-  const { pinned, rest } = linesOf(state);
-  const pinnedHeight = pinned.length * rowHeight;
+  const { pinned, rest, pinnedRows } = linesOf(state);
+  const pinnedHeight = pinnedRows * rowHeight;
 
   ctx.fillStyle = theme.background;
   ctx.fillRect(0, 0, width, height);
@@ -337,26 +430,27 @@ export function drawScene(ctx: Ctx, s: Scene) {
     ctx.beginPath();
     ctx.rect(0, top, width, bottom - top);
     ctx.clip();
-    const from = Math.max(0, Math.floor(offset / rowHeight));
-    const to = Math.min(lines.length, Math.ceil((offset + bottom - top) / rowHeight));
-    for (let i = from; i < to; i++) {
+    const first = lineAtRow(lines, offset / rowHeight);
+    for (let i = first ? lines.indexOf(first) : lines.length; i < lines.length; i++) {
       const line = lines[i];
-      const y = top + i * rowHeight - offset;
+      const y = top + line.top * rowHeight - offset;
+      const h = line.rows * rowHeight;
+      if (y >= bottom) break;
       const group = line.item.type === "group";
       if (!s.columns && selected.has(line.item.id)) {
         ctx.fillStyle = theme.selection;
         ctx.globalAlpha = 0.35;
-        ctx.fillRect(0, y, width, rowHeight);
+        ctx.fillRect(0, y, width, h);
         ctx.globalAlpha = 1;
       } else if (group || i % 2) {
         ctx.fillStyle = theme.stripe;
-        ctx.fillRect(0, y, width, rowHeight);
+        ctx.fillRect(0, y, width, h);
       }
       if (s.columns) drawColumns(ctx, s, line, y);
       if (group) continue;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(left, y, plot, rowHeight);
+      ctx.rect(left, y, plot, h);
       ctx.clip();
       ctx.font = `12px ${theme.mono}`;
       ctx.textAlign = "center";
@@ -365,10 +459,11 @@ export function drawScene(ctx: Ctx, s: Scene) {
       if (trace) {
         const item = line.item as SignalItem;
         const paint: Paint = { color: colorOf(line, loaded, theme, state.preview), theme, format: item.format ?? state.config.defaultFormat, names: shownNames(item), charWidth };
-        (isBus(line, loaded) ? drawBus : drawBit)(ctx, trace, view, left, plot, y, rowHeight, paint);
+        if (line.analog) drawAnalog(ctx, trace, view, left, plot, y, h, paint, item.analog!);
+        else (isBus(line, loaded) ? drawBus : drawBit)(ctx, trace, view, left, plot, y, h, paint);
       } else {
         ctx.fillStyle = theme.muted;
-        ctx.fillText("not in this file", left + plot / 2, y + rowHeight / 2);
+        ctx.fillText("not in this file", left + plot / 2, y + h / 2);
       }
       ctx.restore();
     }
@@ -459,7 +554,7 @@ export function drawScene(ctx: Ctx, s: Scene) {
 
 function drawColumns(ctx: Ctx, s: Scene, line: Line, y: number) {
   const { names, values } = s.columns!;
-  const h = s.state.config.rowHeight;
+  const h = line.rows * s.state.config.rowHeight;
   const mid = y + h / 2 + 0.5;
   const indent = 10 + (line.group ? 12 : 0) + (line.bit !== undefined ? 14 : 0);
   ctx.textBaseline = "middle";

@@ -16,6 +16,8 @@ export interface SignalItem {
   names?: Record<string, string>;
   /** Show numbers for now, but keep the names. */
   numeric?: true;
+  /** Draw the values as a curve, in a taller row. */
+  analog?: "steps" | "lines";
   locked?: boolean;
   pinned?: boolean;
   expanded?: boolean;
@@ -310,12 +312,39 @@ export interface Line {
   v: number;
   bit?: number;
   label: string;
+  /** Whether it is drawn as a curve. */
+  analog: boolean;
+  /** Where the row starts and how tall it is, in rows of normal height. */
+  top: number;
+  rows: number;
 }
-let lineCache: { items: Item[]; loaded: Loaded | null; pinned: Line[]; rest: Line[] } | null = null;
-export function linesOf(s: State): { pinned: Line[]; rest: Line[] } {
+export const ANALOG_ROWS = 3;
+export interface Lines {
+  pinned: Line[];
+  rest: Line[];
+  pinnedRows: number;
+  restRows: number;
+}
+/** The line at a height, given in rows from the top of its list. */
+export function lineAtRow(lines: Line[], row: number): Line | undefined {
+  let lo = 0;
+  let hi = lines.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (lines[mid].top + lines[mid].rows <= row) lo = mid + 1;
+    else hi = mid;
+  }
+  return row < 0 ? undefined : lines[lo];
+}
+let lineCache: (Lines & { items: Item[]; loaded: Loaded | null }) | null = null;
+export function linesOf(s: State): Lines {
   if (lineCache?.items === s.doc.items && lineCache.loaded === s.loaded) return lineCache;
   const pinned: Line[] = [];
   const rest: Line[] = [];
+  const put = (out: Line[], line: Omit<Line, "top" | "rows">) => {
+    const last = out.at(-1);
+    out.push({ ...line, top: last ? last.top + last.rows : 0, rows: line.analog ? ANALOG_ROWS : 1 });
+  };
   const add = (item: SignalItem, group?: GroupItem) => {
     if (!item.pinned && group?.collapsed) return;
     const out = item.pinned ? pinned : rest;
@@ -323,21 +352,23 @@ export function linesOf(s: State): { pinned: Line[]; rest: Line[] } {
     const variable = v >= 0 ? s.loaded!.d.vars[v] : null;
     const range = variable && variable.width > 1 ? ` [${variable.msb ?? variable.width - 1}:${variable.lsb ?? 0}]` : "";
     const name = variable?.name ?? item.path.split(".").pop()!;
-    out.push({ key: item.id, item, group, v, label: name + (variable && s.loaded!.d.kind[variable.sig] === Kind.Vector ? range : "") });
-    if (item.expanded && variable && s.loaded!.d.kind[variable.sig] === Kind.Vector) {
+    const kind = variable ? s.loaded!.d.kind[variable.sig] : Kind.Bit;
+    put(out, { key: item.id, item, group, v, analog: !!item.analog && (kind === Kind.Vector || kind === Kind.Real), label: name + (kind === Kind.Vector ? range : "") });
+    if (item.expanded && variable && kind === Kind.Vector) {
       const msb = variable.msb ?? variable.width - 1;
       const lsb = variable.lsb ?? 0;
-      for (let b = variable.width - 1; b >= 0; b--) out.push({ key: `${item.id}:${b}`, item, group, v, bit: b, label: `${name}[${msb >= lsb ? lsb + b : lsb - b}]` });
+      for (let b = variable.width - 1; b >= 0; b--) put(out, { key: `${item.id}:${b}`, item, group, v, bit: b, analog: false, label: `${name}[${msb >= lsb ? lsb + b : lsb - b}]` });
     }
   };
   for (const i of s.doc.items) {
     if (i.type === "signal") add(i);
     else {
-      rest.push({ key: i.id, item: i, v: -1, label: i.name });
+      put(rest, { key: i.id, item: i, v: -1, analog: false, label: i.name });
       for (const c of i.children) add(c, i);
     }
   }
-  lineCache = { items: s.doc.items, loaded: s.loaded, pinned, rest };
+  const rowsIn = (lines: Line[]) => (lines.length ? lines[lines.length - 1].top + lines[lines.length - 1].rows : 0);
+  lineCache = { items: s.doc.items, loaded: s.loaded, pinned, rest, pinnedRows: rowsIn(pinned), restRows: rowsIn(rest) };
   return lineCache;
 }
 export function activeLine(s: State): Line | undefined {

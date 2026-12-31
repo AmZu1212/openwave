@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { deflateSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { levelsOf, rangeOf } from "../src/core/analog";
 import { bitsText, formatBits, parseValue, valueText } from "../src/core/format";
 import { hasFloating, hasUnknown, isConstant, sampleAt, varPath, type WaveData } from "../src/core/model";
 import { suggestNames } from "../src/core/states";
@@ -158,5 +159,33 @@ describe("FST reader", () => {
     const data = Uint8Array.from({ length: 200000 }, (_, i) => (i % 7 ? (i * i) >> 5 : i >> 9) & (i < 90000 ? 15 : 255));
     for (const level of [0, 1, 6, 9]) expect(Buffer.compare(unzlib(new Uint8Array(deflateSync(data, { level })), data.length), data)).toBe(0);
     for (const text of ["", "a", "aaaaaaaaaaaaaaaaaaaaaaaaab"]) expect(new TextDecoder().decode(gunzip(new Uint8Array(gzipSync(text)), text.length))).toBe(text);
+  });
+});
+
+describe("analog levels", () => {
+  const levels = (width: number, values: string[], reading: "unsigned" | "signed" | "float") => {
+    const d = parse(header(`$var reg ${width} ! a [${width - 1}:0] $end`) + values.map((v, i) => `#${i}\nb${v} !\n`).join(""));
+    return [...levelsOf(d, 0, reading).values];
+  };
+  it("reads unsigned, signed and floating point values", () => {
+    expect(levels(8, ["0", "1111111", "10000000", "11111111"], "unsigned")).toEqual([0, 127, 128, 255]);
+    expect(levels(8, ["0", "1111111", "10000000", "11111111"], "signed")).toEqual([0, 127, -128, -1]);
+    expect(levels(32, ["1".repeat(32), "1" + "0".repeat(31)], "signed")).toEqual([-1, -(2 ** 31)]);
+    expect(levels(40, ["1".repeat(40), "1" + "0".repeat(39)], "signed")).toEqual([-1, -(2 ** 39)]);
+    expect(levels(100, ["1".repeat(99) + "0"], "signed")).toEqual([-2]);
+    expect(levels(32, ["11000000001000000000000000000000"], "float")).toEqual([-2.5]);
+    expect(levels(16, ["0011110000000000", "1100000100000000"], "float")).toEqual([1, -2.5]);
+    expect(levels(64, ["1000000000010100000000000000000000000000000000000000000000000000".replace("1000000000010100", "1100000000000100")], "float")).toEqual([-2.5]);
+  });
+  it("leaves out values with unknown bits", () => {
+    expect(levels(4, ["1", "x", "1z1", "11"], "unsigned")).toEqual([1, NaN, NaN, 3]);
+  });
+  it("finds the range of any stretch, also across blocks", () => {
+    const d = parse(header("$var integer 32 ! a $end") + Array.from({ length: 500 }, (_, i) => `#${i}\nb${(i % 97 === 0 ? 0 : ((i * 7919) % 1000) + 1).toString(2)} !\n`).join(""));
+    const l = levelsOf(d, 0, "unsigned");
+    for (const [a, b] of [[0, 499], [1, 63], [64, 127], [10, 400], [77, 77], [63, 64]]) {
+      const part = [...l.values.slice(a, b + 1)];
+      expect(rangeOf(l, a, b)).toEqual([Math.min(...part), Math.max(...part)]);
+    }
   });
 });

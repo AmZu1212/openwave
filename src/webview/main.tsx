@@ -137,10 +137,11 @@ function moveSelection(direction: 1 | -1) {
   const next = lines[Math.max(0, Math.min(lines.length - 1, now ? lines.indexOf(now) + direction : 0))];
   set({ selected: [next.item.id], active: { id: next.item.id, bit: next.bit } });
   const el = document.querySelector<HTMLElement>(".names-scroll")!;
-  const y = rest.indexOf(next) * s.config.rowHeight;
-  if (y < 0) return;
+  if (!rest.includes(next)) return;
+  const h = s.config.rowHeight;
+  const y = next.top * h;
   if (y < el.scrollTop) el.scrollTop = y;
-  else if (y + s.config.rowHeight > el.scrollTop + el.clientHeight) el.scrollTop = y + s.config.rowHeight - el.clientHeight;
+  else if (y + next.rows * h > el.scrollTop + el.clientHeight) el.scrollTop = y + next.rows * h - el.clientHeight;
 }
 window.addEventListener("keydown", (e) => {
   const s = get();

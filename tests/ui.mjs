@@ -395,6 +395,46 @@ xs
     await t.page.screenshot({ path: "test-output/fst.png" });
     return t;
   },
+  async "analog view, in taller rows"() {
+    const t = await open("test-files/analog.vcd", { size: { width: 1280, height: 900 } });
+    const h = helpers(t);
+    const p = t.page;
+    const tall = async (label) => Math.round((await h.row(label).boundingBox()).height);
+    for (const label of ["volts", "adc [11:0]", "filtered [15:0]", "sawtooth [7:0]", "fifo_level [4:0]", "dac [7:0]"]) await h.menu(label, "Analog", label === "fifo_level [4:0]" ? "Steps" : "Lines");
+    assert.equal(await tall("volts"), 3 * H);
+    assert.equal(await tall("clk"), H);
+    await h.menu("filtered [15:0]", "Format", "Signed Decimal");
+    // Rows and waves stay lined up: clicking the wave of a signal below tall rows selects that signal.
+    const row = await h.row("dac [7:0]").boundingBox(), b = await h.box();
+    await p.mouse.click(b.x + 300, row.y + row.height - 8);
+    assert.equal(await h.row("dac [7:0]").getAttribute("aria-selected"), "true");
+    const seen = (x, y, w, hh) => p.locator("canvas").evaluate((c, [x, y, w, hh]) => { const s = c.getContext("2d").getImageData(x, y, w, hh).data; let n = 0; for (let i = 0; i < s.length; i += 4) if (Math.max(s[i], s[i + 1], s[i + 2]) - Math.min(s[i], s[i + 1], s[i + 2]) > 60) n++; return n; }, [x, y, w, hh]);
+    const volts = (await h.row("volts").boundingBox()).y - b.y;
+    assert.ok(await seen(100, volts + 5, 400, 20) > 20 && await seen(100, volts + 65, 400, 20) > 20, "the curve reaches both ends of the row");
+    await p.screenshot({ path: "test-output/analog.png" });
+    await p.mouse.move(b.x + 200, b.y + 200); for (let i = 0; i < 6; i++) await p.mouse.wheel(0, -240);
+    await p.waitForTimeout(100); await p.screenshot({ path: "test-output/analog-zoomed.png" });
+    // Undo, bits and dragging work around tall rows.
+    for (const [part, after] of [[2.7, 1], [0.3, -1]]) {
+      await h.drag("clk", "sawtooth [7:0]", part);
+      const names = await h.names();
+      assert.equal(names.indexOf("clk"), names.indexOf("sawtooth [7:0]") + after, "lands on the half of the tall row it was dropped on");
+    }
+    await p.keyboard.press("Control+z");
+    await p.keyboard.press("Control+z");
+    await h.menu("volts", "Analog", "Off");
+    assert.equal(await tall("volts"), H);
+    await p.keyboard.press("Control+z");
+    assert.equal(await tall("volts"), 3 * H);
+    assert.equal((await t.saved()).doc.items.find((i) => i.path === "analog.volts").analog, "lines");
+    await h.row("clk").click({ button: "right" });
+    assert.equal(await p.locator(".menu-item", { hasText: "Analog" }).getAttribute("aria-disabled"), "true");
+    await p.keyboard.press("Escape");
+    await p.locator(".toolbar button[aria-label^='Export image']").click(); await p.locator(".menu-item", { hasText: "Save as SVG" }).click();
+    const svg = await p.waitForFunction(() => { const m = window.posts.find((x) => x.type === "export"); return m && new TextDecoder().decode(m.bytes); });
+    assert.match(await svg.jsonValue(), /stroke-dasharray="2,4"/, "with the zero line of a signed signal");
+    return t;
+  },
   async "a broken file explains itself"() {
     const t = await open("this is not\na waveform\n");
     assert.match(await t.page.locator("[role=alert]").innerText(), /enddefinitions/);

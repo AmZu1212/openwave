@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { colorOf, lineValue, lineWarning, RULER } from "./draw";
 import { lineMenu, openMenu } from "./menus";
-import { get, linesOf, moveItems, patchGroup, patchSignals, set, showStates, suggestionsFor, useStore, type DropTarget, type Line } from "./store";
+import { get, lineAtRow, linesOf, moveItems, patchGroup, patchSignals, set, showStates, suggestionsFor, useStore, type DropTarget, type Line } from "./store";
 import { onTheme, readTheme } from "./theme";
 import { Icon } from "./ui";
 
@@ -9,7 +9,7 @@ import { Icon } from "./ui";
 export function Names({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
   const state = useStore((s) => s);
   const { nameWidth, valueWidth, config, loaded, cursor } = state;
-  const { pinned, rest } = linesOf(state);
+  const { pinned, rest, pinnedRows, restRows } = linesOf(state);
   const h = config.rowHeight;
   const root = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState({ top: 0, height: 800 });
@@ -45,14 +45,13 @@ export function Names({ scroller }: { scroller: RefObject<HTMLDivElement | null>
   const locate = (clientY: number): typeof drop => {
     const box = root.current!.getBoundingClientRect();
     const y = clientY - box.top - RULER;
-    const inPinned = y < pinned.length * h;
+    const inPinned = y < pinnedRows * h;
     const lines = inPinned ? pinned : rest;
-    const offset = inPinned ? 0 : pinned.length * h - scroller.current!.scrollTop;
-    const index = Math.max(0, Math.floor((y - offset) / h));
-    const line = lines[index];
-    if (!line) return { target: { group: null, before: null }, y: RULER + offset + lines.length * h, inside: false };
-    const within = (y - offset) / h - index;
-    const top = RULER + offset + index * h;
+    const offset = inPinned ? 0 : pinnedRows * h - scroller.current!.scrollTop;
+    const line = lineAtRow(lines, Math.max(0, (y - offset) / h));
+    if (!line) return { target: { group: null, before: null }, y: RULER + offset + (inPinned ? pinnedRows : restRows) * h, inside: false };
+    const within = ((y - offset) / h - line.top) / line.rows;
+    const top = RULER + offset + line.top * h;
     const { item, group } = line;
     if (item.type === "group") {
       if (within < 0.3) return { target: { group: null, before: item.id }, y: top, inside: false };
@@ -61,7 +60,7 @@ export function Names({ scroller }: { scroller: RefObject<HTMLDivElement | null>
     const siblings = group ? group.children : get().doc.items;
     const i = siblings.findIndex((s) => s.id === item.id);
     const after = within >= 0.5 || (line.bit !== undefined);
-    return { target: { group: group?.id ?? null, before: after ? (siblings[i + 1]?.id ?? null) : item.id }, y: top + (after ? h : 0), inside: false };
+    return { target: { group: group?.id ?? null, before: after ? (siblings[i + 1]?.id ?? null) : item.id }, y: top + (after ? line.rows * h : 0), inside: false };
   };
   const startDrag = (line: Line) => (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || (e.target as Element).closest("button")) return;
@@ -100,7 +99,6 @@ export function Names({ scroller }: { scroller: RefObject<HTMLDivElement | null>
   };
 
   const row = (line: Line, index: number) => {
-    const y = index * h;
     const { item, group } = line;
     const selected = state.selected.includes(item.id);
     const isGroup = item.type === "group";
@@ -110,7 +108,7 @@ export function Names({ scroller }: { scroller: RefObject<HTMLDivElement | null>
     const vector = !isGroup && line.bit === undefined && line.v >= 0 && loaded!.d.kind[loaded!.d.vars[line.v].sig] === 1;
     return (
       <div
-        key={line.key} role="row" aria-selected={selected} data-row={line.label} className={`name-row ${selected ? "selected" : ""} ${isGroup ? "group" : ""} ${index % 2 ? "odd" : ""}`} style={{ top: y, height: h }}
+        key={line.key} role="row" aria-selected={selected} data-row={line.label} className={`name-row ${selected ? "selected" : ""} ${isGroup ? "group" : ""} ${index % 2 ? "odd" : ""}`} style={{ top: line.top * h, height: line.rows * h }}
         onPointerDown={startDrag(line)}
         onDoubleClick={(e) => { if (isGroup && !(e.target as Element).closest("button")) set({ dialog: { kind: "group", id: item.id } }); }}
         onContextMenu={(e) => {
@@ -141,16 +139,17 @@ export function Names({ scroller }: { scroller: RefObject<HTMLDivElement | null>
       </div>
     );
   };
-  const from = Math.max(0, Math.floor(scroll.top / h) - 4);
-  const to = Math.min(rest.length, Math.ceil((scroll.top + scroll.height) / h) + 4);
+  const at = (y: number) => { const line = lineAtRow(rest, y / h); return line ? rest.indexOf(line) : rest.length; };
+  const from = Math.max(0, at(scroll.top) - 4);
+  const to = Math.min(rest.length, at(scroll.top + scroll.height) + 5);
   return (
     <div ref={root} className="names" role="grid" aria-label="Signals in the waves" style={{ width: nameWidth + valueWidth }}>
       <div className="names-header" style={{ height: RULER }}>
         <span style={{ width: nameWidth }}>Name</span><span className="value-heading" style={{ width: valueWidth }}>Value</span>
       </div>
-      {pinned.length > 0 && <div className="pinned" style={{ height: pinned.length * h }}>{pinned.map((l, i) => row(l, i))}</div>}
+      {pinned.length > 0 && <div className="pinned" style={{ height: pinnedRows * h }}>{pinned.map((l, i) => row(l, i))}</div>}
       <div ref={scroller} className="names-scroll">
-        <div style={{ height: rest.length * h, position: "relative" }}>{rest.slice(from, to).map((l, k) => row(l, from + k))}</div>
+        <div style={{ height: restRows * h, position: "relative" }}>{rest.slice(from, to).map((l, k) => row(l, from + k))}</div>
       </div>
       {drop && <div className={`drop ${drop.inside ? "inside" : ""}`} style={{ top: drop.y, height: drop.inside ? h : undefined }} />}
     </div>

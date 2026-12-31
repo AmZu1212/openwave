@@ -83,6 +83,10 @@ Choose **Format > States** to see `IDLE` and `SEND` instead of `0x0` and `0x2`. 
 
 <p align="center"><img src="media/readme/states.gif" alt="Switching a state register from hex to state names" width="100%"></p>
 
+### See values as curves
+
+Choose **Analog > Lines** or **Steps** to draw a bus or a real number as a curve. Good for ADC samples, filters, counters and FIFO levels. Signed and floating point formats work too.
+
 ### Spot problems early
 
 Unknown `X` values are red and floating `Z` values are yellow, even when only some bits of a bus are affected. Glitches too short to draw to scale still show up.
@@ -148,7 +152,6 @@ Right-click signals, waves and markers for more.
 OpenWave reads **VCD** and **FST** files. Planned:
 
 - GTKWave `.gtkw` layouts
-- Analog view
 - Comparing two simulation runs
 
 ## Feedback
