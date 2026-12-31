@@ -113,7 +113,8 @@ class Viewer implements vscode.CustomReadonlyEditorProvider {
           case "ready":
             return sendFile(false);
           case "layout":
-            if (changedAt !== undefined) await this.context.workspaceState.update(appliedKey, changedAt);
+            // Not awaited: the layout has to be stored right away, in case the tab is closed and opened again.
+            if (changedAt !== undefined) void this.context.workspaceState.update(appliedKey, changedAt);
             return this.context.workspaceState.update(layoutKey, m.layout);
           case "recentColors":
             return this.context.globalState.update("recentColors", m.colors);

@@ -135,6 +135,7 @@ function show(d: WaveData, name: string, layout: Layout | undefined, first: bool
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let saved = "";
+let savedDoc: Doc | null = null;
 subscribe(() => {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -144,7 +145,9 @@ subscribe(() => {
     const text = JSON.stringify(layout);
     if (text !== saved) post({ type: "layout", layout });
     saved = text;
-  }, 400);
+    savedDoc = s.doc;
+    // Zooming and moving the cursor change constantly, so they wait. Changes to signals and markers are saved almost at once.
+  }, get().doc === savedDoc ? 400 : 40);
 });
 
 window.addEventListener("message", (e: MessageEvent<HostMessage>) => {

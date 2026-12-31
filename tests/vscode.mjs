@@ -182,7 +182,8 @@ try {
   await page.screenshot({ path: "test-output/vscode-gtkw.png" });
   await tab.locator("canvas").click({ position: { x: 60, y: 100 } });
   await page.keyboard.press("m");
-  await page.waitForTimeout(900);
+  await tab.locator(".marker-chip").nth(2).waitFor({ timeout: 3000 });
+  await page.waitForTimeout(100);
   fst = tab;
   tab = await layoutTab("fsm.gtkw");
   assert.equal(await tab.locator(".marker-chip").count(), 3, "changes made in the tab are kept");
