@@ -435,6 +435,28 @@ xs
     assert.match(await svg.jsonValue(), /stroke-dasharray="2,4"/, "with the zero line of a signed signal");
     return t;
   },
+  async "GTKWave layouts"() {
+    const t = await open("test-files/fsm.vcd");
+    const h = helpers(t);
+    const p = t.page;
+    const before = await h.names();
+    await p.locator(".toolbar button[aria-label^='Open other files']").click(); await p.locator(".menu-item", { hasText: "Load GTKWave Layout" }).click();
+    assert.equal(await p.evaluate(() => window.posts.at(-1).type), "openGtkw");
+    const send = (text) => p.evaluate((text) => window.postMessage({ type: "gtkw", name: "fsm.gtkw", text }, "*"), text);
+    await send(readFileSync("test-files/fsm.gtkw", "utf8")); await p.waitForTimeout(80);
+    assert.deepEqual(await h.names(), ["clk", "Control", "state [1:0]", "start", "Data", "ready", "done"]);
+    assert.match(await p.locator(".notice").innerText(), /^Loaded 6 signals from fsm.gtkw. 1 not in this file. 1 signal inverted/);
+    assert.equal(await h.cursor(), "205 ns");
+    assert.equal(await h.value("state [1:0]"), "0b10");
+    assert.deepEqual(await p.locator(".marker-chip").allInnerTexts(), ["Start", "C"]);
+    await p.screenshot({ path: "test-output/gtkw.png" });
+    await p.keyboard.press("Control+z");
+    assert.deepEqual(await h.names(), before, "one undo brings the old layout back");
+    await send("@28\nother.clk\n"); await p.waitForTimeout(80);
+    assert.deepEqual(await h.names(), before, "a layout for another design changes nothing");
+    assert.match(await p.locator(".notice").innerText(), /None of the signals/);
+    return t;
+  },
   async "a broken file explains itself"() {
     const t = await open("this is not\na waveform\n");
     assert.match(await t.page.locator("[role=alert]").innerText(), /enddefinitions/);

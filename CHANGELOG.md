@@ -4,6 +4,7 @@
 
 - Opens `.fst` files, including the state names and text some simulators store in them.
 - Analog view: draw a bus or real number as a curve, with lines or steps.
+- Loads GTKWave `.gtkw` layouts.
 
 ## 0.1.16
 

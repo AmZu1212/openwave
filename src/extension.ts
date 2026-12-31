@@ -67,6 +67,16 @@ class Viewer implements vscode.CustomReadonlyEditorProvider {
             return this.context.globalState.update("recentColors", m.colors);
           case "error":
             return void vscode.window.showErrorMessage(`OpenWave: ${m.message}`);
+          case "openGtkw": {
+            const [file] = (await vscode.window.showOpenDialog({ defaultUri: vscode.Uri.joinPath(uri, ".."), filters: { "GTKWave layouts": ["gtkw", "sav"] }, title: "Load GTKWave Layout", openLabel: "Load" })) ?? [];
+            if (!file) return;
+            try {
+              post({ type: "gtkw", name: file.path.split("/").pop() ?? "", text: new TextDecoder().decode(await vscode.workspace.fs.readFile(file)) });
+            } catch (error) {
+              void vscode.window.showErrorMessage(`OpenWave could not read the layout: ${message(error)}`);
+            }
+            return;
+          }
           case "export": {
             const target = await vscode.window.showSaveDialog({
               defaultUri: uri.with({ path: uri.path.replace(/\.[^./]*$/, "") + `.${m.extension}` }),

@@ -8,7 +8,8 @@ import type { Config, HostMessage } from "../protocol";
 import { Bay, focusSearch } from "./bay";
 import { DialogHost, goToTime } from "./dialogs";
 import { post } from "./host";
-import { exportMenu, markerInfo, markerMenu, openMenu } from "./menus";
+import { applyGtkw } from "./layouts";
+import { exportMenu, fileMenu, markerInfo, markerMenu, openMenu } from "./menus";
 import { Names } from "./names";
 import { resolveColor, X_COLOR, Z_COLOR } from "./palette";
 import {
@@ -124,6 +125,7 @@ window.addEventListener("message", (e: MessageEvent<HostMessage>) => {
   if (m.type === "file") load(m);
   else if (m.type === "config") set({ config: m.config as Config });
   else if (m.type === "failed") set({ error: m.message });
+  else if (m.type === "gtkw") applyGtkw(m.text, m.name);
   else if (m.type === "saved") set({ notice: `Saved ${m.name}` });
 });
 
@@ -203,6 +205,7 @@ function Toolbar() {
       <IconButton icon="bookmark" label="Add marker" keys="M adds one at the cursor" onClick={() => set({ dialog: { kind: "marker", time: s.cursor } })} />
       <span className="divider" />
       <IconButton icon="export" label="Export image" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); openMenu(b.left, b.bottom + 2, exportMenu()); }} />
+      <IconButton icon="folder-opened" label="Open other files" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); openMenu(b.left, b.bottom + 2, fileMenu()); }} />
       <IconButton icon="keyboard" label="Mouse and keyboard" keys="?" onClick={() => set({ dialog: { kind: "keys" } })} />
     </div>
   );

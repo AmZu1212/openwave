@@ -1,0 +1,36 @@
+[*]
+[*] GTKWave Analyzer v3.3.100 (w)1999-2019 BSI
+[*]
+[dumpfile] "fsm.vcd"
+[timestart] 0
+[size] 1100 600
+[pos] -1 -1
+*-17.000000 205000 100000 -1 300000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[markername] AStart
+[treeopen] fsm.
+[sst_width] 220
+@28
+[color] 1
+fsm.clk
+@800200
+-Control
+@28
+fsm.u_ctrl.state[1:0]
+@68
+fsm.start
+@1000200
+-Control
+@c00200
+-Data
+@88420
+fsm.u_ctrl.sent[2:0]
+@22
+fsm.not_here[3:0]
+@1401200
+-Data
+@200
+-just a comment
+@28
+#{ready,done} fsm.ready fsm.done
+[pattern_trace] 1
+[pattern_trace] 0

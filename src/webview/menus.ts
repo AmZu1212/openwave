@@ -3,6 +3,7 @@ import { isConstant, Kind } from "../core/model";
 import { formatTime } from "../core/time";
 import { cyclesBetween } from "../core/trace";
 import { exportView } from "./export";
+import { post } from "./host";
 import {
   addMarker, addSignals, edit, get, groupSelection, patchGroup, patchMarker, patchSignals, removeItems, removeMarker, removePaths, set, setClock,
   shownNames, showStates, statesOf, targets, ungroup, type Line, type Marker, type MenuEntry, type SignalItem,
@@ -86,6 +87,10 @@ export function waveMenu(time: number): MenuEntry[] {
     { separator: true },
     ...exportMenu(),
   ];
+}
+
+export function fileMenu(): MenuEntry[] {
+  return [{ label: "Load GTKWave Layout…", icon: "layout", run: () => post({ type: "openGtkw" }) }];
 }
 
 let lightExport = false;

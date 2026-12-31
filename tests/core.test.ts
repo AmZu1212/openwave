@@ -3,6 +3,7 @@ import { deflateSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { levelsOf, rangeOf } from "../src/core/analog";
 import { bitsText, formatBits, parseValue, valueText } from "../src/core/format";
+import { parseGtkw } from "../src/core/gtkw";
 import { hasFloating, hasUnknown, isConstant, sampleAt, varPath, type WaveData } from "../src/core/model";
 import { suggestNames } from "../src/core/states";
 import { formatTime, niceStep, parseTime } from "../src/core/time";
@@ -187,5 +188,23 @@ describe("analog levels", () => {
       const part = [...l.values.slice(a, b + 1)];
       expect(rangeOf(l, a, b)).toEqual([Math.min(...part), Math.max(...part)]);
     }
+  });
+});
+
+describe("GTKWave layouts", () => {
+  const text = readFileSync(new URL("../test-files/fsm.gtkw", import.meta.url), "utf8");
+  it("reads signals, groups, colors, formats, markers and the cursor", () => {
+    const g = parseGtkw(text);
+    expect(g.items.map((i) => ("paths" in i ? i.paths.join() : `${i.name}(${i.signals.map((s) => s.paths.join())})${i.collapsed ? " closed" : ""}`))).toEqual([
+      "fsm.clk", "Control(fsm.u_ctrl.state[1:0],fsm.start)", "Data(fsm.u_ctrl.sent[2:0],fsm.not_here[3:0]) closed", "fsm.ready,fsm.done",
+    ]);
+    const [clk, control, data] = g.items as any[];
+    expect(clk).toMatchObject({ color: "red", format: "bin" });
+    expect(control.signals[0]).toMatchObject({ format: "bin" });
+    expect(control.signals[1].color).toBeUndefined();
+    expect(data.signals[0]).toMatchObject({ format: "signed", analog: "steps" });
+    expect(g.markers).toEqual([{ name: "Start", time: 100000 }, { name: "C", time: 300000 }]);
+    expect(g.cursor).toBe(205000);
+    expect(g.altered).toBe(1);
   });
 });
