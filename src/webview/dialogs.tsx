@@ -87,7 +87,7 @@ const KEYS: [string, string][] = [
   ["Scroll", "Zoom at the mouse"], ["Shift + Scroll", "Move left and right"], ["Ctrl + Scroll", "Scroll the signal list"], ["Middle drag", "Move the view"], ["Drag on the ruler", "Zoom to a range"],
   ["+  −", "Zoom in and out"], ["F", "Zoom to fit"], ["Shift + F", "Zoom between markers"], ["Backspace", "Back to the previous zoom"],
   ["←  →", "Previous and next edge"], ["Shift + ←  →", "Move the view"], ["↑  ↓", "Select a signal"], ["Home  End", "Go to the start or end"],
-  ["M", "Add a marker at the cursor"], ["Shift + M", "Add a marker at a typed time"], ["Alt while dragging", "Do not snap to edges"],
+  ["M", "Add a marker at the cursor"], ["Shift + M", "Add a marker at a typed time"], ["Alt while dragging", "Do not snap to edges or ruler lines"],
   ["P", "Pin to top"], ["L", "Lock"], ["G", "Group the selection"], ["F2", "Rename a group"], ["Delete", "Remove"], ["Ctrl + Z  Ctrl + Y", "Undo and redo"], ["Ctrl + F", "Search signals"],
 ];
 const KeysDialog = () => (

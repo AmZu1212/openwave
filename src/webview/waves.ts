@@ -2,14 +2,16 @@ import { formatBits, bitsText } from "../core/format";
 import { Kind, sampleAt } from "../core/model";
 import { formatTime } from "../core/time";
 import { nearestEdge } from "../core/trace";
-import { drawScene, flagRect, lineTrace, lineValue, RULER, timeAt, xOf } from "./draw";
+import { drawScene, flagRect, lineTrace, lineValue, RULER, rulerTicks, timeAt, xOf } from "./draw";
 import { monoWidth } from "./export";
 import { lineMenu, markerInfo, markerMenu, openMenu, waveMenu } from "./menus";
 import { activeLine, edit, get, linesOf, set, shownNames, subscribe, type Doc, type Line, type SignalItem } from "./store";
 import { onTheme, readTheme } from "./theme";
 import { fullView, isFit, panBy, plot, rememberView, setCursor, setView, zoomAt, zoomTo } from "./view";
 
+/** How close, in pixels, the pointer must be to a signal edge or a ruler line. The lines are close together, so they pull less. */
 const SNAP = 8;
+const SNAP_RULER = 4;
 
 /** Runs the wave area. It draws outside React, at most once per frame. */
 export function mountWaves(canvas: HTMLCanvasElement, scroller: HTMLElement): () => void {
@@ -62,13 +64,17 @@ export function mountWaves(canvas: HTMLCanvasElement, scroller: HTMLElement): ()
     if (y < RULER) return undefined;
     return p < pinned.length ? pinned[p] : rest[Math.floor((y - RULER - pinned.length * h + scroller.scrollTop) / h)];
   };
-  /** The time under the pointer, pulled to a nearby edge of the given signal. */
+  /** The time under the pointer, pulled to a nearby edge of the given signal, or else to a nearby line on the ruler. */
   const pick = (x: number, line: Line | undefined, free: boolean): number => {
     const s = get();
     const time = timeAt(x, s.view, 0, width);
-    const trace = !free && s.config.snapToEdges && line?.item.type === "signal" ? lineTrace(line, s.loaded!) : null;
+    const snap = !free && s.config.snapToEdges;
+    const trace = snap && line?.item.type === "signal" ? lineTrace(line, s.loaded!) : null;
     const edge = trace && nearestEdge(trace, Math.round(time));
-    const chosen = edge !== null && Math.abs(xOf(edge, s.view, 0, width) - x) <= SNAP ? edge : Math.round(time);
+    const away = (t: number) => Math.abs(xOf(t, s.view, 0, width) - x);
+    let chosen = Math.round(time);
+    if (edge !== null && away(edge) <= SNAP) chosen = edge;
+    else if (snap) chosen = rulerTicks(s.view, width, charWidth, s.loaded!.d).ticks.find((t) => away(t.time) <= SNAP_RULER)?.time ?? chosen;
     const { begin, end } = s.loaded!.d;
     return Math.min(end, Math.max(begin, chosen));
   };

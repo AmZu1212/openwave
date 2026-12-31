@@ -117,6 +117,20 @@ const tests = {
     assert.equal(await h.cursor(), "200 ns");
     await t.page.keyboard.down("Alt"); await t.page.mouse.click(x, b.y + RULER + H * 1.5); await t.page.keyboard.up("Alt");
     assert.notEqual(await h.cursor(), "200 ns");
+    // The small ruler lines pull too, on the ruler and over a signal with no edge nearby.
+    const late = b.y + RULER + H * 2.5;
+    const px = (time) => b.x + (time / 1015) * b.width;
+    for (const y of [b.y + RULER - 6, late]) {
+      await t.page.mouse.click(px(100), late);
+      await t.page.mouse.click(px(340) + 3, y);
+      assert.equal(await h.cursor(), "340 ns");
+    }
+    await t.page.mouse.click(px(350), late);
+    assert.match(await h.cursor(), /^(349|350|351) ns$/, "there is room between the lines");
+    await t.page.keyboard.down("Alt"); await t.page.mouse.click(px(340) + 3, late); await t.page.keyboard.up("Alt");
+    assert.notEqual(await h.cursor(), "340 ns", "Alt turns it off");
+    await t.page.mouse.move(px(400), late); await t.page.mouse.down(); await t.page.mouse.move(px(460) - 3, late, { steps: 6 }); await t.page.mouse.up();
+    assert.equal(await h.cursor(), "460 ns", "and dragging snaps");
   },
   async "reorder, lock, pin, remove, undo and redo"(t, h) {
     await h.drag("late", "clk", 0.2);

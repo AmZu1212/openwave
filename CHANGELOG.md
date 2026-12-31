@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.16
+
+- The cursor and markers now also snap to the lines on the time ruler. Signal edges come first, and holding Alt turns snapping off.
+
 ## 0.1.15
 
 - Added this changelog.
