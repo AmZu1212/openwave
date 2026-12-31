@@ -39,7 +39,8 @@ while i < len(tok):
         hist[tok[i + 1]][t] = "%.6f" % float(k[1:])
         i += 1
     elif k[0] in "sS":
-        hist[tok[i + 1]][t] = k[1:]
+        # GTKWave writes spaces in text as octal codes.
+        hist[tok[i + 1]][t] = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), k[1:])
         i += 1
     elif k[0] != "$":
         hist[k[1:]][t] = k[0].lower().translate(NINE)

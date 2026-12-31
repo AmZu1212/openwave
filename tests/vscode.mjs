@@ -14,6 +14,7 @@ mkdirSync(join(work, "files"), { recursive: true });
 writeFileSync(join(work, "user", "User", "settings.json"), JSON.stringify({ "telemetry.telemetryLevel": "off", "update.mode": "none", "extensions.autoUpdate": false, "workbench.startupEditor": "none", "files.simpleDialog.enable": true, "security.workspace.trust.enabled": false, "chat.commandCenter.enabled": false }));
 const file = join(work, "files", "copy.vcd");
 copyFileSync(vcd, file);
+for (const f of ["fsm.vcd", "fsm.fst", "fsm_bug.fst", "fsm.gtkw"]) copyFileSync(join("test-files", f), join(work, "files", f));
 /** With "marker", only tries placing markers with M after each way the focus can end up elsewhere. */
 const marker = process.argv[6] === "marker";
 /** With "direct", reuses a profile that already has the extension and passes the file on the command line. */
@@ -126,6 +127,40 @@ try {
   }
   assert.ok(back, "the layout came back after closing the tab");
   console.log("ok    the layout comes back after closing the tab");
+  // FST files: the icon, opening, comparing, and loading a layout through VS Code's own file dialog.
+  const row = (name) => main.locator(".explorer-folders-view .monaco-list-row", { hasText: name });
+  const icon = (name) => row(name).locator(".monaco-icon-label").first().evaluate((e) => getComputedStyle(e, "::before").backgroundImage);
+  const [vcdIcon, fstIcon, other] = [await icon("fsm.vcd"), await icon("fsm.fst"), await icon("fsm.gtkw")];
+  assert.match(vcdIcon, /vcd-dark|vcd-light/);
+  assert.equal(fstIcon, vcdIcon);
+  assert.notEqual(other, vcdIcon);
+  console.log("ok    .vcd and .fst files have the wave icon");
+  await page.keyboard.press("Control+F4");
+  await row("fsm.fst").dblclick({ timeout: 8000 });
+  let fst;
+  for (let i = 0; i < 25 && !fst; i++) {
+    for (const f of page.frames()) if (await f.locator('.name-row[data-row="rst_n"]').count().catch(() => 0)) fst = f;
+    await page.waitForTimeout(300);
+  }
+  assert.ok(fst, "the FST file opened");
+  console.log("ok    opens an FST file:", await fst.locator(".status").innerText().then((t) => t.split("\n").at(-1)));
+  const pick = async (item, name) => {
+    await fst.locator("[aria-label='Open other files']").click();
+    await fst.locator(".menu-item", { hasText: item }).click();
+    const input = page.locator(".quick-input-widget input[type=text]").first();
+    await input.waitFor({ timeout: 5000 });
+    await page.waitForTimeout(500);
+    await input.fill(join(work, "files", name));
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Enter");
+  };
+  await pick("Compare with", "fsm_bug.fst");
+  await fst.locator(".compare-text", { hasText: "differ from fsm_bug.fst" }).waitFor({ timeout: 8000 });
+  console.log("ok    compares:", await fst.locator(".compare-text").innerText());
+  await pick("GTKWave Layout", "fsm.gtkw");
+  await fst.locator(".notice", { hasText: "Loaded 6 signals" }).waitFor({ timeout: 8000 });
+  console.log("ok    loads a GTKWave layout");
+  await page.screenshot({ path: "test-output/vscode-fst.png" });
 } catch (e) {
   if (!e.done) {
   await browser?.contexts()[0].pages()[0]?.screenshot({ path: "test-output/vscode-failed.png" }).catch(() => {});
