@@ -1,7 +1,7 @@
 /** Records the README clips from the real viewer, in hidden Edge. Needs ffmpeg and test-files.
  *  Usage: node design/record.mjs <temporary folder> [clip name ...] */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { open, stop } from "../tests/harness.mjs";
 
@@ -173,6 +173,28 @@ const clips = {
     await s.to(s.row("state [1:0]"), 0.6); await s.click("right");
     await s.to(s.item("Format"), 0.4); await s.click(); await s.into(s.item("States")); await s.click(); await s.hold(1);
     await s.move(...(await s.wave(205000, 6)), 0.7); await s.wheel(-90, 12); await s.hold(1.8);
+    await s.finish();
+  },
+  async compare() {
+    const s = await fsm("compare", { states: true, size: { width: 960, height: 480 } });
+    const { p } = s;
+    for (const n of ["rst_n", "ready"]) { await s.row(n).click(); await p.keyboard.press("Delete"); }
+    await p.keyboard.press("Escape");
+    await s.hold(0.7);
+    await s.to(p.locator("[aria-label^='Open other files']"), 0.7); await s.click(); await s.hold(0.2);
+    await s.to(s.item("Compare with Another Run"), 0.5); await s.click();
+    // VS Code's own file dialog cannot be recorded, so a label says what is picked in it.
+    await p.evaluate(() => { const k = document.querySelector("#key"); k.textContent = "Pick fsm_bug.fst"; k.style.display = "block"; });
+    await s.hold(1);
+    await p.evaluate((data) => { document.querySelector("#key").style.display = "none"; window.postMessage({ type: "comparison", name: "fsm_bug.fst", bytes: Uint8Array.from(atob(data), (x) => x.charCodeAt(0)) }, "*"); }, readFileSync("test-files/fsm_bug.fst").toString("base64"));
+    await p.locator(".compare").waitFor(); await p.waitForTimeout(200);
+    await s.hold(1.8);
+    const next = p.locator("[aria-label='Next difference']");
+    await s.to(next, 0.7); for (let i = 0; i < 2; i++) { await s.click(); await s.hold(0.5); }
+    const b = await p.locator("canvas").boundingBox();
+    await s.move(b.x + b.width * 0.16, b.y + 200, 0.7); await s.wheel(-90, 12); await s.hold(0.7);
+    await s.to(next, 0.7); for (let i = 0; i < 3; i++) { await s.click(); await s.hold(0.6); }
+    await s.hold(1.2);
     await s.finish();
   },
   async export() {

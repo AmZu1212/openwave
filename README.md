@@ -89,7 +89,7 @@ Choose **Format > States** to see `IDLE` and `SEND` instead of `0x0` and `0x2`. 
 
 Choose **Open other files > Compare with Another Run** and pick a second file. Signals that differ show both waves, one above the other, with the differences marked. The arrows jump from one difference to the next. A VCD and an FST file can be compared too.
 
-<p align="center"><img src="media/readme/compare.png" alt="Two runs of a state machine, with the differences marked" width="100%"></p>
+<p align="center"><img src="media/readme/compare.gif" alt="Comparing two runs of a state machine and jumping from one difference to the next" width="100%"></p>
 
 ### Spot problems early
 

@@ -28,5 +28,5 @@ npm run package      # type check, build, and create releases/openwave-<version>
 | --- | --- |
 | `node design/export.mjs` | `media/icon.png` from `media/icon.svg` |
 | `node design/record.mjs <temporary folder>` | The README's GIFs. Needs ffmpeg |
-| `node design/stills.mjs` | The README's analog and compare pictures |
+| `node design/stills.mjs` | The README's analog picture |
 | `node design/banner.mjs media/banner.png` | The GitHub profile banner |
