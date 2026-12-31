@@ -156,4 +156,4 @@ Found a bug, or have an idea? [Tell me here](https://github.com/AmZu1212/openwav
 
 ---
 
-<p align="center">Made with ❤️ by <strong>Amir Zehavi</strong>.</p>
+<p align="center">Made with ❤️ by <strong>Amir Zehavi</strong></p>
