@@ -1,0 +1,159 @@
+{
+  "name": "openwave",
+  "displayName": "OpenWave",
+  "description": "A fast, modern VCD waveform viewer for Verilog, SystemVerilog and VHDL simulations, right inside VS Code.",
+  "version": "0.1.14",
+  "publisher": "AmirZehavi",
+  "author": {
+    "name": "Amir Zehavi"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://github.com/AmZu1212/openwave#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AmZu1212/openwave.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AmZu1212/openwave/issues"
+  },
+  "icon": "media/icon.png",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Visualization",
+    "Debuggers"
+  ],
+  "keywords": [
+    "vcd",
+    "waveform",
+    "waveform viewer",
+    "vcd viewer",
+    "wave",
+    "verilog",
+    "systemverilog",
+    "vhdl",
+    "hdl",
+    "rtl",
+    "hardware",
+    "chip design",
+    "vlsi",
+    "fpga",
+    "asic",
+    "simulation",
+    "testbench",
+    "digital design",
+    "eda",
+    "icarus verilog"
+  ],
+  "main": "./dist/extension.js",
+  "browser": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "vcd",
+        "aliases": [
+          "Value Change Dump",
+          "VCD"
+        ],
+        "extensions": [
+          ".vcd"
+        ],
+        "icon": {
+          "light": "./media/vcd-light.svg",
+          "dark": "./media/vcd-dark.svg"
+        }
+      },
+      {
+        "id": "wavedump",
+        "icon": {
+          "light": "./media/vcd-light.svg",
+          "dark": "./media/vcd-dark.svg"
+        }
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "openwave.viewer",
+        "displayName": "OpenWave",
+        "selector": [
+          {
+            "filenamePattern": "*.vcd"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "configuration": {
+      "title": "OpenWave",
+      "properties": {
+        "openwave.scrollAction": {
+          "type": "string",
+          "enum": [
+            "zoom",
+            "scroll"
+          ],
+          "enumDescriptions": [
+            "Scrolling over the waves zooms. Hold Ctrl to scroll the signal list.",
+            "Scrolling over the waves scrolls the signal list. Hold Ctrl to zoom."
+          ],
+          "default": "zoom",
+          "description": "What the mouse wheel does over the waves."
+        },
+        "openwave.defaultFormat": {
+          "type": "string",
+          "enum": [
+            "hex",
+            "bin",
+            "oct",
+            "unsigned",
+            "signed",
+            "ascii"
+          ],
+          "default": "hex",
+          "description": "Number format for buses that have no format of their own."
+        },
+        "openwave.rowHeight": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 80,
+          "default": 30,
+          "description": "Height of each signal row, in pixels."
+        },
+        "openwave.snapToEdges": {
+          "type": "boolean",
+          "default": true,
+          "description": "Snap the cursor and markers to nearby signal edges. Hold Alt while dragging to turn this off temporarily."
+        },
+        "openwave.autoReload": {
+          "type": "boolean",
+          "default": true,
+          "description": "Reload the waveform when the file changes, keeping your signals, zoom and markers."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs --production",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "package": "npm run typecheck && npm run build && node design/package.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/codicons": "^0.0.46-24",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

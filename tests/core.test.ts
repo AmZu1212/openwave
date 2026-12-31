@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { bitsText, formatBits, parseValue, valueText } from "../src/core/format";
+import { hasFloating, hasUnknown, isConstant, sampleAt, varPath, type WaveData } from "../src/core/model";
+import { suggestNames } from "../src/core/states";
+import { formatTime, niceStep, parseTime } from "../src/core/time";
+import { parseVcd } from "../src/core/vcd";
+
+const parse = (t: string) => parseVcd(new TextEncoder().encode(t));
+const header = (vars: string, ts = "$timescale\r\n\t100ps\r\n$end") => `${ts}\n$scope module tb $end\n${vars}\n$upscope $end\n$enddefinitions $end\n`;
+const history = (d: WaveData, v = 0) => {
+  const s = d.vars[v].sig;
+  return Array.from({ length: d.first[s + 1] - d.first[s] }, (_, i) => [d.times[d.first[s] + i], valueText(d, s, d.first[s] + i, "bin")]);
+};
+
+describe("VCD parser", () => {
+  it("reads a timescale split over several lines, as Icarus writes it", () => {
+    const d = parse(header("$var wire 1 ! a $end") + "#0\n0!\n#6695\n1!\n");
+    expect(formatTime(d.end, d)).toBe("669.5 ns");
+  });
+  it("extends short values: x and z repeat, 0 and 1 are zero-filled", () => {
+    const d = parse(header("$var reg 8 ! a [7:0] $end") + "#0\nbx !\n#1\nb1 !\n#2\nbz01 !\n#3\nbx000 !\n");
+    expect(history(d).map((h) => h[1])).toEqual(["x", "0b00000001", "0bzzzzzz01", "0bxxxxx000"]);
+  });
+  it("keeps the settled value at an instant and drops repeats", () => {
+    const d = parse(header("$var wire 1 ! a $end") + "#0\n0!\n#5\n1!\n0!\n#6\n0!\n#7\n1!\n");
+    expect(history(d)).toEqual([[0, "0"], [7, "1"]]);
+  });
+  it("reads reals declared 1 bit wide, strings and events", () => {
+    const d = parse(header("$var real 1 ! r $end\n$var string 1 \" s $end\n$var event 1 # e $end") + "#0\nr1.5 !\nshello \"\n#5\nr-2.25e3 !\n1#\n#6\n1#\n");
+    expect(history(d)).toEqual([[0, "1.5"], [5, "-2250"]]);
+    expect(history(d, 1)).toEqual([[0, "hello"]]);
+    expect(history(d, 2).length).toBe(2);
+    expect(d.warnings).toEqual([]);
+  });
+  it("shares storage between aliases, and handles long ids, arrays and wide buses", () => {
+    const d = parse(header("$var wire 40 abcdefghij a [39:0] $end\n$var wire 40 abcdefghij b [39:0] $end\n$var reg 8 ~~~~ mem[3] [7:0] $end\n$var reg 1 !! q [3] $end") + "#0\nb1000000000000000000000000000000000000001 abcdefghij\nb101 ~~~~\n1!!\n");
+    expect(d.vars[0].sig).toBe(d.vars[1].sig);
+    expect(varPath(d, 2)).toBe("tb.mem[3]");
+    expect(d.vars[2].msb).toBe(7);
+    expect(d.vars[3].name).toBe("q[3]");
+    expect(valueText(d, 0, d.first[0], "hex")).toBe("0x8000000001");
+  });
+  it("finds Z anywhere in a value, and does not take X for Z", () => {
+    const d = parse(header("$var wire 40 ! a [39:0] $end\n$var wire 1 # b $end") + "#0\nb1 !\nz#\n#1\nbz000000000000000000000000000000000000001 !\nx#\n#2\nb0z !\n1#\n#3\nb0x !\n");
+    const flags = (v: number) => history(d, v).map((_, i) => hasFloating(d, d.vars[v].sig, d.first[d.vars[v].sig] + i));
+    expect(flags(0)).toEqual([false, true, true, false]);
+    expect(flags(1)).toEqual([true, false, false]);
+  });
+  it("tracks unknowns and finds samples", () => {
+    const d = parse(header("$var reg 4 ! a $end") + "#0\nb0 !\n#1\nb0x00 !\n#2\nb1 !\n");
+    expect([hasUnknown(d, 0, 0, 0), hasUnknown(d, 0, 0, 2), hasUnknown(d, 0, 2, 2)]).toEqual([false, true, false]);
+    expect([sampleAt(d, 0, -1), sampleAt(d, 0, 1), sampleAt(d, 0, 99)]).toEqual([-1, 1, 2]);
+  });
+  it("survives truncated and broken files", () => {
+    expect(parse(header("$var wire 1 ! a $end") + "#0\n0!\n#10\n1!\n#5\n0!\nb10").end).toBe(10);
+    expect(() => parse("hello world")).toThrow(/enddefinitions/);
+    expect(parse(header("$var wire 1 ! a $end")).end).toBe(0);
+  });
+});
+
+describe("formats", () => {
+  it("shows which digits are unknown", () => {
+    expect(formatBits("10100x01", "hex")).toBe("0xAX");
+    expect(formatBits("1010xxxx", "hex")).toBe("0xAx");
+    expect(formatBits("zzzz0001", "hex")).toBe("0xz1");
+    expect(formatBits("xxxxxxxx", "signed")).toBe("x");
+    expect(formatBits("1010000x", "unsigned")).toBe("0xAX");
+  });
+  it("formats numbers", () => {
+    expect(formatBits("11110110", "signed")).toBe("-10");
+    expect(formatBits("11110110", "unsigned")).toBe("246");
+    expect(formatBits("111", "oct")).toBe("0o7");
+    expect(formatBits("0100100001101001", "ascii")).toBe('"Hi"');
+    expect(formatBits("00111111110000000000000000000000", "float")).toBe("1.5");
+    expect(formatBits("1".repeat(64), "unsigned")).toBe("18446744073709551615");
+    expect(parseValue("0x1F", 8)).toBe("00011111");
+    expect(parseValue("300", 8)).toBeNull();
+  });
+});
+
+describe("time", () => {
+  const t = { tickMagnitude: 100, tickExponent: -12 };
+  it("is exact", () => {
+    expect(formatTime(8291975, t)).toBe("829.1975 µs");
+    expect(formatTime(-15, t)).toBe("-1.5 ns");
+    expect(formatTime(0, t)).toBe("0 ps");
+    expect(formatTime(Number.MAX_SAFE_INTEGER, { tickMagnitude: 1, tickExponent: -15 })).toBe("9.007199254740991 s");
+  });
+  it("parses typed times", () => {
+    expect(parseTime("669.5 ns", t, "ns")).toBe(6695);
+    expect(parseTime("1.5us", t, "ns")).toBe(15000);
+    expect(parseTime("20", t, "ns")).toBe(200);
+    expect(parseTime("0.06ns", t, "ns")).toBe(1);
+    expect(parseTime("abc", t, "ns")).toBeNull();
+    expect(parseTime("", t, "ns")).toBeNull();
+  });
+  it("picks ruler steps", () => {
+    expect([0.2, 1, 3, 7, 11, 480].map(niceStep)).toEqual([1, 1, 5, 10, 20, 500]);
+  });
+});
+
+describe("state names", () => {
+  const d = parse(
+    header(["$var parameter 32 a STATE_IDLE $end", "$var parameter 32 b STATE_BUSY $end", "$var parameter 32 c WIDTH_A $end", "$var parameter 32 d WIDTH_B $end", "$var reg 2 e state $end", "$var reg 2 f count $end"].join("\n")) +
+      "#0\nb0 a\nb10 b\nb1 c\nb10 d\nb0 e\nb0 f\n#5\nb10 e\n",
+  );
+  const constants = new Map<number, number[]>();
+  d.vars.forEach((v, i) => isConstant(v) && constants.set(v.scope, [...(constants.get(v.scope) ?? []), i]));
+  it("suggests matching constants only", () => {
+    const [s, ...rest] = suggestNames(d, 4, constants);
+    expect(rest).toEqual([]);
+    expect(s.names).toEqual({ "00": "IDLE", "10": "BUSY" });
+    expect(suggestNames(d, 5, constants)).toEqual([]);
+    const sig = d.vars[4].sig;
+    expect(valueText(d, sig, sampleAt(d, sig, 5), "hex", undefined, s.names)).toBe("BUSY");
+    expect(bitsText(d, sig, d.first[sig])).toBe("00");
+  });
+  it("uses names without a prefix only when they cover every value", () => {
+    const names = (values: string, signal = "state", more = "") => {
+      const w = parse(header(`$var parameter 2 a IDLE $end\n$var parameter 2 b LOAD $end\n$var parameter 32 c WIDTH $end\n${more}\n$var reg 2 e ${signal} $end`) + `#0\nb0 a\nb1 b\nb10 c\nb1 f\nbx e\n${values}`);
+      const map = new Map([[1, w.vars.flatMap((v, i) => (isConstant(v) ? [i] : []))]]);
+      return suggestNames(w, w.vars.length - 1, map)[0]?.names;
+    };
+    expect(names("#1\nb0 e\n#2\nb1 e\n")).toEqual({ "00": "IDLE", "01": "LOAD" });
+    expect(names("#1\nb0 e\n#2\nb11 e\n"), "3 has no name").toBeUndefined();
+    expect(names("#1\nb0 e\n", "count"), "not a state").toBeUndefined();
+    expect(names("#1\nb0 e\n", "state", "$var parameter 2 f OTHER $end"), "two names for 1").toBeUndefined();
+  });
+});

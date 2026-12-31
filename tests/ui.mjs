@@ -1,0 +1,409 @@
+/** Drives every feature through real mouse and keyboard input. Usage: node tests/ui.mjs [part of a test name] */
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync } from "node:fs";
+import { open, stop, config } from "./harness.mjs";
+
+mkdirSync("test-output", { recursive: true });
+/** clk rises at 5, 15, 25 ...; bus holds t / 10; late changes only at the final instant. 1 tick = 1 ns. */
+function sample({ end = 1000, extra = "" } = {}) {
+  let out = `$timescale 1ns $end\n$scope module tb $end\n$var wire 1 ! clk $end\n$var reg 8 " bus [7:0] $end\n$var reg 1 # late $end\n$var reg 4 $ part [3:0] $end\n$var parameter 8 % WIDTH $end\n${extra}$scope module sub $end\n$var wire 1 & inner $end\n$upscope $end\n$upscope $end\n$enddefinitions $end\n#0\n0!\nb0 "\n0#\nb1x0z $\nb1000 %\n0&\n`;
+  for (let t = 5; t < end; t += 5) out += `#${t}\n${t % 10 ? 1 : 0}!\n${t % 10 ? "" : `b${((t / 10) & 255).toString(2)} "\n`}`;
+  return `${out}#${end}\n1#\n`;
+}
+const RULER = 44, H = 30;
+const helpers = (t) => {
+  const { page } = t;
+  const row = (label) => page.locator(`.name-row[data-row="${label}"]`);
+  const names = () => page.locator(".name-row").evaluateAll((r) => r.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((x) => x.dataset.row));
+  return {
+    row, names,
+    value: (label) => row(label).locator(".value-cell").innerText(),
+    cursor: () => page.locator(".toolbar .time").inputValue(),
+    menu: async (label, ...path) => {
+      await row(label).click({ button: "right" });
+      for (const p of path) await page.locator(".menu-item", { hasText: p }).last().click();
+    },
+    goto: async (time) => { await page.locator(".toolbar .time").click(); await page.waitForTimeout(40); await page.locator(".toolbar .time").fill(time); await page.keyboard.press("Enter"); },
+    box: () => page.locator("canvas").boundingBox(),
+    drag: async (label, to, part) => {
+      const a = await row(label).boundingBox(), b = await row(to).boundingBox();
+      await page.mouse.move(a.x + 60, a.y + H / 2); await page.mouse.down();
+      await page.mouse.move(b.x + 60, b.y + H / 2, { steps: 4 }); await page.mouse.move(b.x + 60, b.y + H * part, { steps: 2 }); await page.mouse.up();
+    },
+  };
+};
+const view = async (t) => (await t.saved()).view;
+
+const tests = {
+  async "values, cursor and edge jumps"(t, h) {
+    assert.deepEqual(await h.names(), ["clk", "bus [7:0]", "late", "part [3:0]"]);
+    await h.goto("127 ns");
+    assert.equal(await h.value("bus [7:0]"), "0x0C");
+    assert.equal(await h.value("clk"), "1");
+    assert.equal(await h.value("part [3:0]"), "0xX");
+    await h.row("clk").click();
+    await t.page.keyboard.press("ArrowRight");
+    assert.equal(await h.cursor(), "130 ns");
+    await t.page.keyboard.press("ArrowLeft"); await t.page.keyboard.press("ArrowLeft");
+    assert.equal(await h.cursor(), "120 ns");
+    await t.page.keyboard.press("End");
+    assert.equal(await h.cursor(), "1 µs");
+    assert.equal(await h.value("late"), "1");
+    await h.goto("nonsense");
+    assert.match(await t.page.locator(".notice").innerText(), /Enter a time/);
+  },
+  async "zoom, pan, fit and zoom back"(t, h) {
+    const b = await h.box();
+    const x = b.x + b.width * 0.25;
+    await t.page.mouse.move(x, b.y + 200);
+    for (let i = 0; i < 6; i++) await t.page.mouse.wheel(0, -120);
+    const v = await view(t);
+    const under = v.start + 0.25 * (v.end - v.start);
+    assert.ok(Math.abs(under - 0.25 * 1015) < 1, `the point under the mouse stays put (${under})`);
+    assert.ok(v.end - v.start < 400);
+    await t.page.keyboard.down("Shift"); await t.page.mouse.wheel(0, 200); await t.page.keyboard.up("Shift");
+    const panned = await view(t);
+    assert.ok(panned.start > v.start && Math.abs(panned.end - panned.start - (v.end - v.start)) < 1e-6);
+    await t.page.keyboard.press("Backspace");
+    assert.equal(await view(t), null, "one wheel gesture is one step back");
+    await t.page.mouse.move(b.x + b.width * 0.2, b.y + 30); await t.page.mouse.down(); await t.page.mouse.move(b.x + b.width * 0.4, b.y + 30, { steps: 5 }); await t.page.mouse.up();
+    const range = await view(t);
+    assert.ok(Math.abs(range.start - 203) < 3 && Math.abs(range.end - 406) < 3, JSON.stringify(range));
+    await t.page.keyboard.press("f");
+    assert.equal(await view(t), null);
+    for (let i = 0; i < 30; i++) await t.page.keyboard.press("+");
+    const least = await view(t);
+    assert.ok(least.end - least.start > 5 && least.end - least.start < 15, "zoom stops at single ticks");
+    await t.page.mouse.move(x, b.y + 200); await t.page.mouse.down({ button: "middle" }); await t.page.mouse.move(x - 80, b.y + 200, { steps: 3 }); await t.page.mouse.up({ button: "middle" });
+    assert.ok((await view(t)).start > least.start);
+  },
+  async "markers, distances and clock cycles"(t, h) {
+    await h.goto("100 ns");
+    await t.page.keyboard.press("m");
+    await t.page.keyboard.press("Shift+M");
+    await t.page.locator(".dialog input").first().fill("0.3 us");
+    await t.page.locator(".dialog label", { hasText: "Name" }).locator("input").fill("done");
+    await t.page.locator(".dialog .swatch[title=Pink]").click();
+    await t.page.keyboard.press("Enter");
+    if (await t.page.locator(".dialog").count()) await t.page.locator(".dialog button[type=submit]").click();
+    let { doc } = await t.saved();
+    assert.deepEqual(doc.markers.map((m) => [m.name, m.time, m.color]), [["A", 100, "orange"], ["done", 300, "pink"]]);
+    await h.menu("clk", "Use as Clock");
+    await t.page.locator(".marker-chip", { hasText: "done" }).click();
+    assert.match(await t.page.locator(".marker-chip", { hasText: "A" }).getAttribute("title"), /^A at 100 ns\n-200 ns \/ -20 cycles from the cursor/);
+    // Drag marker A by its flag, with snapping off.
+    const b = await h.box();
+    const at = (time) => b.x + (time / 1015) * b.width;
+    await t.page.mouse.move(at(100), b.y + 10); await t.page.mouse.down();
+    await t.page.keyboard.down("Alt"); await t.page.mouse.move(at(200), b.y + 10, { steps: 5 }); await t.page.mouse.up(); await t.page.keyboard.up("Alt");
+    ({ doc } = await t.saved());
+    assert.ok(Math.abs(doc.markers[0].time - 200) <= 2, `moved to ${doc.markers[0].time}`);
+    await t.page.keyboard.press("Control+z");
+    assert.equal((await t.saved()).doc.markers[0].time, 100, "a drag is one undo step");
+    await t.page.keyboard.press("Shift+M");
+    await t.page.locator(".dialog input").first().fill("5 ms");
+    assert.match(await t.page.locator(".dialog .hint").innerText(), /runs from/);
+    await t.page.keyboard.press("Enter");
+    assert.equal(await t.page.locator(".dialog").count(), 1, "a time outside the simulation is refused");
+    await t.page.keyboard.press("Escape");
+    await t.page.keyboard.press("Shift+F");
+    const v = await view(t);
+    assert.ok(v.start > 80 && v.start < 100 && v.end > 300 && v.end < 320);
+  },
+  async "snapping"(t, h) {
+    const b = await h.box();
+    const x = b.x + (200 / 1015) * b.width + 3;
+    await t.page.mouse.click(x, b.y + RULER + H * 1.5);
+    assert.equal(await h.cursor(), "200 ns");
+    await t.page.keyboard.down("Alt"); await t.page.mouse.click(x, b.y + RULER + H * 1.5); await t.page.keyboard.up("Alt");
+    assert.notEqual(await h.cursor(), "200 ns");
+  },
+  async "reorder, lock, pin, remove, undo and redo"(t, h) {
+    await h.drag("late", "clk", 0.2);
+    assert.deepEqual(await h.names(), ["late", "clk", "bus [7:0]", "part [3:0]"]);
+    await t.page.keyboard.press("Control+z");
+    assert.deepEqual(await h.names(), ["clk", "bus [7:0]", "late", "part [3:0]"]);
+    await t.page.keyboard.press("Control+y");
+    assert.deepEqual((await h.names())[0], "late");
+    await h.drag("late", "part [3:0]", 0.8);
+    assert.deepEqual(await h.names(), ["clk", "bus [7:0]", "part [3:0]", "late"]);
+    await h.menu("clk", /^Lock/);
+    await h.drag("clk", "late", 0.8);
+    assert.equal((await h.names())[0], "clk", "a locked signal does not move");
+    await h.row("clk").click(); await t.page.keyboard.press("Delete");
+    assert.equal((await h.names()).length, 4, "or get removed");
+    await h.row("clk").click({ button: "right" });
+    assert.equal(await t.page.locator(".menu-item", { hasText: "Color" }).getAttribute("aria-disabled"), "true", "or restyled");
+    await t.page.keyboard.press("Escape");
+    await h.menu("late", "Pin to Top");
+    assert.equal((await h.names())[0], "late");
+    assert.equal(await t.page.locator(".pinned .name-row").count(), 1);
+    await h.row("bus [7:0]").click(); await h.row("part [3:0]").click({ modifiers: ["Control"] });
+    await t.page.keyboard.press("Delete");
+    assert.deepEqual(await h.names(), ["late", "clk"]);
+    await t.page.keyboard.press("Control+z");
+    assert.equal((await h.names()).length, 4);
+  },
+  async "groups"(t, h) {
+    await h.row("bus [7:0]").click(); await h.row("late").click({ modifiers: ["Shift"] });
+    await t.page.keyboard.press("g");
+    await t.page.locator(".dialog input").fill("Data"); await t.page.keyboard.press("Enter");
+    assert.deepEqual(await h.names(), ["clk", "Data", "bus [7:0]", "late", "part [3:0]"]);
+    await h.drag("clk", "Data", 0.6);
+    assert.deepEqual((await t.saved()).doc.items[0].children.map((c) => c.path), ["tb.clk", "tb.bus", "tb.late"]);
+    await h.drag("bus [7:0]", "part [3:0]", 0.8);
+    assert.deepEqual((await t.saved()).doc.items.map((i) => i.path ?? i.name), ["Data", "tb.part", "tb.bus"]);
+    await h.row("Data").locator(".twist").click();
+    assert.deepEqual(await h.names(), ["Data", "part [3:0]", "bus [7:0]"]);
+    await h.drag("Data", "bus [7:0]", 0.8);
+    assert.deepEqual(await h.names(), ["part [3:0]", "bus [7:0]", "Data"]);
+    await h.menu("Data", "Ungroup");
+    assert.deepEqual(await h.names(), ["part [3:0]", "bus [7:0]", "clk", "late"]);
+  },
+  async "formats, bits and colors"(t, h) {
+    await h.goto("127 ns");
+    for (const [name, want] of [["Binary", "0b00001100"], ["Unsigned", "12"], ["Octal", "0o014"], ["Hexadecimal", "0x0C"]]) {
+      await h.menu("bus [7:0]", "Format", name);
+      assert.equal(await h.value("bus [7:0]"), want);
+    }
+    await h.row("bus [7:0]").locator(".twist").click();
+    assert.equal(await h.value("bus[2]"), "1"); assert.equal(await h.value("bus[0]"), "0");
+    await h.row("bus[3]").click(); await t.page.keyboard.press("ArrowRight");
+    assert.equal(await h.cursor(), "160 ns", "edges of one bit, not the whole bus");
+    const color = () => h.row("clk").locator(".color-bar").evaluate((e) => e.style.background);
+    const before = await color();
+    await h.row("clk").click({ button: "right" });
+    await t.page.locator(".menu-item", { hasText: "Color" }).hover();
+    assert.equal(await t.page.locator(".swatch").count(), 16);
+    await t.page.locator(".swatch[title=Red]").hover();
+    assert.notEqual(await color(), before, "hovering previews");
+    await t.page.keyboard.press("Escape");
+    assert.equal(await color(), before, "and leaves nothing behind");
+    await h.row("clk").click({ button: "right" });
+    await t.page.locator(".menu-item", { hasText: "Color" }).hover();
+    await t.page.screenshot({ path: "test-output/color-menu.png" });
+    await t.page.locator(".custom-color input[type=text]").fill("#12ab9f"); await t.page.keyboard.press("Enter");
+    assert.equal(await color(), "rgb(18, 171, 159)");
+    assert.deepEqual(await t.page.evaluate(() => window.posts.findLast((m) => m.type === "recentColors").colors), ["#12ab9f"]);
+  },
+  async "signal bay and search"(t, h) {
+    const tree = t.page.locator(".tree-row");
+    await tree.filter({ hasText: "sub" }).click();
+    await tree.filter({ hasText: "inner" }).click();
+    assert.equal((await h.names()).at(-1), "inner");
+    await tree.filter({ hasText: "inner" }).click();
+    assert.equal((await h.names()).length, 4);
+    assert.equal(await tree.filter({ hasText: "WIDTH" }).count(), 0, "parameters start hidden");
+    await t.page.keyboard.press("Control+f"); await t.page.keyboard.type("tb inn");
+    await t.page.waitForFunction(() => document.querySelectorAll(".tree-row").length === 1);
+    assert.equal(await tree.filter({ hasText: "inner" }).count(), 1);
+    await t.page.keyboard.press("Enter");
+    assert.equal((await h.names()).at(-1), "inner");
+    await t.page.locator("#search").fill("width");
+    await t.page.locator(".tree .link").click();
+    await t.page.waitForFunction(() => /WIDTH/.test(document.querySelector(".tree").innerText) && document.querySelectorAll(".tree-row").length === 1);
+  },
+  async "reload keeps the layout, and saved layouts come back"(t, h) {
+    await h.menu("bus [7:0]", "Format", "Unsigned");
+    await h.goto("500 ns"); await t.page.keyboard.press("m"); await t.page.keyboard.press("+");
+    const before = await t.saved();
+    await t.send("$timescale 1ns $end\n$scope mod", { reload: true });
+    await t.page.waitForTimeout(150);
+    assert.equal(await h.value("bus [7:0]"), "50", "a half-written file is ignored");
+    await t.send(sample({ end: 2000 }).replaceAll("late", "renamed"), { reload: true });
+    await t.page.waitForFunction(() => document.querySelector(".status").innerText.includes("2 µs"));
+    assert.equal(await h.value("bus [7:0]"), "50");
+    assert.deepEqual((await t.saved()).view, before.view);
+    assert.equal(await t.page.locator(".name.missing").innerText(), "late", "a missing signal keeps its place");
+    const again = await open(sample(), { layout: before });
+    const g = helpers(again);
+    assert.equal(await g.value("bus [7:0]"), "50");
+    assert.equal(await again.page.locator(".marker-chip").count(), 1);
+    assert.deepEqual((await again.saved())?.view ?? before.view, before.view);
+    assert.deepEqual(again.problems, []);
+    await again.close();
+  },
+  async "export"(t, h) {
+    const exported = async (item) => {
+      await t.page.locator("[aria-label='Export image']").click();
+      await t.page.locator(".menu-item", { hasText: item }).click();
+      await t.page.waitForFunction(() => window.posts.at(-1).type === "export");
+      return Buffer.from(await t.page.evaluate(() => { const p = window.posts.pop(); return Array.from(p.bytes); }));
+    };
+    await t.page.keyboard.press("m"); await t.saved();
+    const { writeFileSync } = await import("node:fs");
+    const png = await exported("PNG");
+    assert.equal(png.subarray(1, 4).toString(), "PNG");
+    writeFileSync("test-output/export.png", png);
+    await t.page.locator("[aria-label='Export image']").click();
+    await t.page.locator(".menu-item", { hasText: "Light Background" }).click();
+    const svg = (await exported("SVG")).toString();
+    writeFileSync("test-output/export.svg", svg);
+    for (const text of ["bus [7:0]", "clk", "0xX"]) assert.ok(svg.includes(text), text);
+    assert.ok(await t.page.evaluate((s) => !new DOMParser().parseFromString(s, "image/svg+xml").querySelector("parsererror"), svg));
+    await t.page.locator("[aria-label='Export image']").click();
+    await t.page.locator(".menu-item", { hasText: "Copy Image" }).click();
+    await t.page.waitForFunction(() => /copied/i.test(document.querySelector(".notice").innerText));
+    assert.ok(await t.page.evaluate(async () => (await navigator.clipboard.read())[0].types.includes("image/png")));
+  },
+  async "settings"(t, h) {
+    const b = await h.box();
+    await t.page.mouse.move(b.x + 200, b.y + 200);
+    await t.page.evaluate((c) => window.postMessage({ type: "config", config: c }, "*"), { ...config, scrollAction: "scroll", rowHeight: 80, defaultFormat: "unsigned" });
+    await t.page.waitForTimeout(100);
+    assert.equal((await h.row("clk").boundingBox()).height, 80);
+    await t.page.setViewportSize({ width: 1000, height: 300 });
+    await t.page.waitForTimeout(100);
+    await t.page.mouse.wheel(0, 100); await t.page.waitForTimeout(100);
+    assert.equal(await view(t), null, "scrolling does not zoom now");
+    assert.ok((await t.page.locator(".names-scroll").evaluate((e) => e.scrollTop)) > 0);
+  },
+};
+const fileTests = {
+  async "state names from the file"() {
+    const t = await open(`$timescale 1ns $end
+$scope module tb $end
+$var reg 1 c clk $end
+$scope module dut $end
+$var parameter 1 p STATE_IDLE $end
+$var parameter 1 q STATE_BUSY $end
+$var reg 1 s state $end
+$upscope $end
+$upscope $end
+$enddefinitions $end
+#0
+0p
+1q
+0c
+xs
+#5
+0s
+#15
+1s
+#25
+0s
+#40
+1c
+`);
+    const h = helpers(t);
+    await t.page.locator("#search").fill("dut state"); await t.page.waitForTimeout(150);
+    await t.page.locator(".tree-row", { hasText: "state" }).first().click();
+    assert.equal(await h.value("state"), "x");
+    await h.goto("5 ns");
+    await h.row("state").locator(".badge").click();
+    assert.equal(await h.value("state"), "IDLE");
+    await h.row("state").click(); await t.page.keyboard.press("ArrowRight");
+    assert.equal(await h.value("state"), "BUSY");
+    await t.page.screenshot({ path: "test-output/states.png" });
+    await h.menu("state", "Name Values");
+    assert.equal(await t.page.locator(".value-names input").nth(1).inputValue(), "IDLE");
+    await t.page.locator(".value-names input").nth(1).fill("WAITING"); await t.page.locator(".dialog button[type=submit]").click();
+    await h.goto("5 ns");
+    assert.equal(await h.value("state"), "WAITING");
+    return t;
+  },
+  async "states in the format menu, and names without a prefix"() {
+    const t = await open("test-files/fsm.vcd");
+    const h = helpers(t);
+    const p = t.page;
+    const format = async (signal) => { await h.row(signal).click({ button: "right" }); await p.locator(".menu-item", { hasText: "Format" }).hover(); return p.locator(".menu .menu .menu-item, .menu-item").filter({ hasText: /^States/ }); };
+    await p.locator("#search").fill("u_ctrl"); await p.waitForTimeout(150);
+    for (const s of ["state", "sent"]) await p.locator(".tree-row", { hasText: s }).first().click();
+    await h.goto("100 ns");
+    assert.equal(await h.value("state [1:0]"), "0x2");
+    await (await format("state [1:0]")).click();
+    assert.equal(await h.value("state [1:0]"), "SEND");
+    await format("state [1:0]"); await p.locator(".menu-item", { hasText: "Binary" }).click();
+    assert.equal(await h.value("state [1:0]"), "0b10");
+    await (await format("state [1:0]")).click();
+    assert.equal(await h.value("state [1:0]"), "SEND");
+    // Straight from Format to States, crossing the items below Format.
+    await format("state [1:0]"); await p.locator(".menu-item", { hasText: "Binary" }).click();
+    const states = await format("state [1:0]");
+    const from = await p.locator(".menu-item", { hasText: "Format" }).boundingBox(), to = await states.boundingBox();
+    await p.mouse.move(from.x + 40, from.y + 12); await p.mouse.move(to.x + 40, to.y + 12, { steps: 12 }); await p.waitForTimeout(450);
+    await p.mouse.down(); await p.mouse.up();
+    assert.equal(await h.value("state [1:0]"), "SEND");
+    const other = await format("state [1:0]");
+    await p.locator(".menu-item", { hasText: "Copy Path" }).hover(); await p.waitForTimeout(450);
+    assert.equal(await other.count(), 0, "resting on another item closes the submenu");
+    await p.keyboard.press("Escape");
+    const none = await format("sent [2:0]");
+    assert.equal(await none.getAttribute("aria-disabled"), "true");
+    await p.screenshot({ path: "test-output/states-menu.png" });
+    await p.keyboard.press("Escape");
+    return t;
+  },
+  async "shortcuts work after clicking the waves, and cycles are counted"() {
+    const t = await open("test-files/fsm.vcd");
+    const h = helpers(t);
+    const p = t.page;
+    const b = await p.locator("canvas").boundingBox();
+    const chips = () => p.locator(".marker-chip").count();
+    await h.menu("clk", "Use as Clock");
+    await p.locator("#search").click();
+    await p.mouse.click(b.x + 200, b.y + 100); await p.keyboard.press("m");
+    assert.equal(await p.locator("#search").inputValue(), "");
+    assert.equal(await chips(), 1);
+    await p.waitForTimeout(80);
+    await p.screenshot({ path: "test-output/marker-at-cursor.png" });
+    await p.locator(".toolbar .time").click();
+    await p.mouse.click(b.x + 300, b.y + 100);
+    await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "\u05e6", code: "KeyM", bubbles: true })));
+    await p.waitForTimeout(100);
+    assert.equal(await chips(), 2, "M on a keyboard set to another alphabet");
+    await h.goto("0 ns"); await p.keyboard.press("m"); await h.goto("100 ns");
+    const chip = p.locator(".marker-chip").first();
+    assert.equal(await chip.innerText(), "C", "only the name is in the bar");
+    assert.match(await chip.getAttribute("title"), /^C at 0 ps\n-100 ns \/ -10 cycles from the cursor/);
+    await p.mouse.move(b.x + 6, b.y + 9); await p.waitForTimeout(60);
+    assert.match(await p.locator("canvas").getAttribute("title"), /^C at 0 ps\n-100 ns \/ -10 cycles from the cursor$/);
+    assert.equal((await p.locator(".cycle").innerText()).replace(/\s+/g, " ").trim(), "clk cycle 10");
+    assert.match(await p.locator(".cycle").getAttribute("title"), /^Clock: fsm\.clk\nPeriod here: 10 ns\n/);
+    assert.ok((await p.locator(".cycle").boundingBox()).x < (await p.locator(".markers").boundingBox()).x, "the clock is at the left");
+    for (let i = 0; i < 10; i++) { await h.goto(`${350 + i * 20} ns`); await p.keyboard.press("m"); }
+    await h.goto("600 ns");
+    await p.screenshot({ path: "test-output/cycles.png" });
+    return t;
+  },
+  async "a broken file explains itself"() {
+    const t = await open("this is not\na waveform\n");
+    assert.match(await t.page.locator("[role=alert]").innerText(), /enddefinitions/);
+    return t;
+  },
+  async "theme switch"() {
+    const { themeOf } = await import("./harness.mjs");
+    const t = await open(sample());
+    const pixel = () => t.page.locator("canvas").evaluate((c) => [...c.getContext("2d").getImageData(c.width - 3, c.height - 3, 1, 1).data].slice(0, 3));
+    const before = await pixel();
+    await t.page.evaluate(({ style, cls }) => { document.documentElement.setAttribute("style", style); document.body.className = cls; }, themeOf("light"));
+    await t.page.waitForTimeout(100);
+    const after = await pixel();
+    assert.ok(before[0] < 60 && after[0] > 200, `${before} -> ${after}`);
+    return t;
+  },
+};
+const only = process.argv[2];
+const jobs = [
+  ...Object.entries(tests).map(([name, f]) => [name, async () => { const t = await open(sample()); await f(t, helpers(t)); return t; }]),
+  ...Object.entries(fileTests),
+].filter(([name]) => !only || name.includes(only));
+let failed = 0;
+const run = async () => {
+  for (let job; (job = jobs.shift()); ) {
+    const [name, f] = job;
+    try {
+      const t = await Promise.race([f(), new Promise((_, no) => setTimeout(() => no(new Error("took longer than 40 s")), 40000))]);
+      assert.deepEqual(t.problems, []);
+      await t.close();
+      console.log(`ok    ${name}`);
+    } catch (e) {
+      failed++;
+      console.log(`FAIL  ${name}\n      ${String(e.message).split("\n").slice(0, 8).join("\n      ")}\n      ${(e.stack ?? "").split("\n").find((l) => l.includes("ui.mjs")) ?? ""}`);
+    }
+  }
+};
+await Promise.all([run(), run(), run(), run()]);
+await stop();
+console.log(failed ? `${failed} failed` : "all passed");
+process.exit(failed ? 1 : 0);

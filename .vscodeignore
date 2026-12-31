@@ -1,0 +1,7 @@
+**
+!dist/**
+!package.json
+!media/icon.png
+!media/vcd-*.svg
+!LICENSE
+!THIRD_PARTY_NOTICES.txt
