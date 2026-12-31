@@ -138,7 +138,7 @@ Right-click signals, waves and markers for more.
 | `openwave.scrollAction` | Whether scrolling over the waves zooms or scrolls the signal list | `zoom` |
 | `openwave.defaultFormat` | Number format for buses | `hex` |
 | `openwave.rowHeight` | Height of each signal row, in pixels | `30` |
-| `openwave.snapToEdges` | Snap the cursor and markers to nearby edges | `true` |
+| `openwave.snapToEdges` | Snap the cursor and markers to nearby edges and ruler lines. Hold <kbd>Alt</kbd> to turn it off for a moment | `true` |
 | `openwave.autoReload` | Reload when the file changes | `true` |
 
 ## What's next
