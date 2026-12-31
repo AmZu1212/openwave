@@ -85,12 +85,6 @@ Choose **Format > States** to see `IDLE` and `SEND` instead of `0x0` and `0x2`. 
 
 <p align="center"><img src="media/readme/states.gif" alt="Switching a state register from hex to state names" width="100%"></p>
 
-### See values as curves
-
-Choose **Analog > Lines** or **Steps** to draw a bus or a real number as a curve. Good for ADC samples, filters, counters and FIFO levels. Signed and floating point formats work too.
-
-<p align="center"><img src="media/readme/analog.png" alt="A sine wave, a FIFO level and other signals drawn as curves" width="100%"></p>
-
 ### Compare two runs
 
 Choose **Open other files > Compare with Another Run** and pick a second file. Signals that differ show both waves, one above the other, with the differences marked. The arrows jump from one difference to the next. A VCD and an FST file can be compared too.
@@ -114,6 +108,12 @@ Copy the view as an image and paste it straight into a report, slide or chat, or
 Writing a document? Turn on **Light Background in Images** and the export fits right in on a white page.
 
 <p align="center"><img src="media/readme/exported.png" alt="A waveform exported by OpenWave with a light background" width="100%"></p>
+
+### See values as curves
+
+Choose **Analog > Lines** or **Steps** to draw a bus or a real number as a curve. Good for ADC samples, filters, counters and FIFO levels. Signed and floating point formats work too.
+
+<p align="center"><img src="media/readme/analog.png" alt="A sine wave, a FIFO level and other signals drawn as curves" width="100%"></p>
 
 ### And the rest
 
