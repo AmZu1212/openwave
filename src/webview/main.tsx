@@ -136,18 +136,28 @@ function show(d: WaveData, name: string, layout: Layout | undefined, first: bool
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let saved = "";
 let savedDoc: Doc | null = null;
-subscribe(() => {
+let saving = false;
+function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const s = get();
-    if (!s.loaded) return;
-    const layout: Layout = { version: 1, doc: s.doc, view: isFit() ? null : s.view, cursor: s.cursor, bayOpen: s.bayOpen, bayWidth: s.bayWidth, nameWidth: s.nameWidth, valueWidth: s.valueWidth, open: scopeNames() };
-    const text = JSON.stringify(layout);
-    if (text !== saved) post({ type: "layout", layout });
-    saved = text;
-    savedDoc = s.doc;
-    // Zooming and moving the cursor change constantly, so they wait. Changes to signals and markers are saved almost at once.
-  }, get().doc === savedDoc ? 400 : 40);
+  saving = false;
+  const s = get();
+  if (!s.loaded) return;
+  const layout: Layout = { version: 1, doc: s.doc, view: isFit() ? null : s.view, cursor: s.cursor, bayOpen: s.bayOpen, bayWidth: s.bayWidth, nameWidth: s.nameWidth, valueWidth: s.valueWidth, open: scopeNames() };
+  const text = JSON.stringify(layout);
+  if (text !== saved) post({ type: "layout", layout });
+  saved = text;
+  savedDoc = s.doc;
+}
+subscribe(() => {
+  if (get().loaded && get().doc !== savedDoc) {
+    // Signals and markers are saved at once, because the tab can be closed at any moment.
+    if (!saving) queueMicrotask(save);
+    saving = true;
+    return;
+  }
+  // Zooming and moving the cursor change constantly, so they wait for a pause.
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 400);
 });
 
 window.addEventListener("message", (e: MessageEvent<HostMessage>) => {
