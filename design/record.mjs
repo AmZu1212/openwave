@@ -197,6 +197,29 @@ const clips = {
     await s.hold(1.2);
     await s.finish();
   },
+  async analog() {
+    const s = await studio("analog", "analog.vcd", { width: 960, height: 480 });
+    const { p } = s;
+    s.end = 5000000;
+    await s.row("clk").click(); await p.keyboard.press("Control+a"); await p.keyboard.press("Delete");
+    for (const n of ["volts", "adc", "fifo_level", "dac"]) { await p.locator("#search").fill(n); await p.waitForTimeout(200); await p.locator(".tree-row", { hasText: n }).first().click(); }
+    await p.locator("#search").fill("");
+    await s.row("adc [11:0]").click({ button: "right" }); await s.item("Format").click(); await s.item("Unsigned Decimal").click();
+    await p.locator("[aria-label='Signal bay']").click();
+    await p.mouse.click(...(await s.wave(1800000, 6))); await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+    await s.hold(0.9);
+    const lines = async () => {
+      await s.click("right"); await s.to(s.item("Analog"), 0.4); await s.click(); await s.into(s.item("Lines")); await s.click();
+      await p.keyboard.press("Escape"); await s.hold(0.9);
+    };
+    await s.to(s.row("volts"), 0.6); await lines();
+    // The other three at once.
+    await s.to(s.row("dac [7:0]"), 0.6); await s.click(); await s.to(s.row("adc [11:0]"), 0.5);
+    await p.keyboard.down("Shift"); await s.click(); await p.keyboard.up("Shift"); await s.hold(0.3); await lines();
+    await s.hold(0.6);
+    await s.move(...(await s.wave(1800000, 4)), 0.7); await s.wheel(-90, 12); await s.hold(1.2); await s.wheel(90, 12); await s.hold(1.2);
+    await s.finish();
+  },
   async export() {
     const s = await fsm("export", { states: true, clock: true });
     const { p } = s;

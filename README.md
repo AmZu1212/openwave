@@ -113,7 +113,7 @@ Writing a document? Turn on **Light Background in Images** and the export fits r
 
 Choose **Analog > Lines** or **Steps** to draw a bus or a real number as a curve. Good for ADC samples, filters, counters and FIFO levels. Signed and floating point formats work too.
 
-<p align="center"><img src="media/readme/analog.png" alt="A sine wave, a FIFO level and other signals drawn as curves" width="100%"></p>
+<p align="center"><img src="media/readme/analog.gif" alt="Turning a sine wave, a FIFO level and other signals into curves" width="100%"></p>
 
 ### And the rest
 
