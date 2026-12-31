@@ -9,6 +9,13 @@ Install `releases/openwave-0.2.0.vsix` (Extensions view > `...` > Install from V
 3. Open `state_names.fst`. Right-click `phase_q` > **Format > States**. You see IDLE, START, DATA, PARITY and STOP, which come from the file. `message` shows text.
 4. Make one yourself: `iverilog -o sim src/basic.v`, then `vvp sim -fst`. Icarus writes FST data into `basic.vcd`, and it still opens. This replaces `basic.vcd`, so do it in a copy of the folder.
 
+## GHW files (VHDL)
+
+1. Open `uart_vhdl.ghw`. It has the wave icon, and shows a small VHDL design.
+2. In the signal bay, open `uart_vhdl` > `dut` and add `state`. It shows `idle`, `start_bit`, `send` and `stop_bit` right away.
+3. Open `packet`. This record has `valid`, `data` and `level`. Add `level`: it starts at -3.
+4. `word` changes from `hello` to `world`, and `gap` shows times such as `125 ns`.
+
 ## Analog view
 
 1. Open `analog.vcd`. Right-click `volts` > **Analog > Lines**. The row gets taller and shows a sine wave.

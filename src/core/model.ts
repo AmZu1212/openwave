@@ -28,6 +28,8 @@ export interface Variable {
   lsb?: number;
   /** Names of its values, by their bits, when the file gives them. */
   names?: Record<string, string>;
+  /** How to show it at first, when its declaration says so. Without this, the user's number format is used. */
+  look?: "states" | "signed";
 }
 
 export interface WaveData {

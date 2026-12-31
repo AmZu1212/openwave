@@ -3,6 +3,7 @@
 ## 0.2.0
 
 - Opens `.fst` files, including the state names and text some simulators store in them.
+- Opens `.ghw` files from GHDL, with VHDL state names, records, arrays, integers and times.
 - Analog view: draw a bus or real number as a curve, with lines or steps.
 - Opens GTKWave `.gtkw` layouts together with their waveform, or loads one into a waveform that is already open.
 - Compares two simulation runs, and marks where signals differ.

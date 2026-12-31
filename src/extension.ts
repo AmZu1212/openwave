@@ -41,11 +41,11 @@ class Viewer implements vscode.CustomReadonlyEditorProvider {
     const waves = await this.findWaves(uri);
     if (closed) return;
     if (waves) return this.show(waves, uri, panel);
-    panel.webview.html = `<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'"><p>This GTKWave layout needs its waveform, which was not found. Use the button in the message to choose the .vcd or .fst file.</p>`;
+    panel.webview.html = `<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'"><p>This GTKWave layout needs its waveform, which was not found. Use the button in the message to choose the .vcd, .fst or .ghw file.</p>`;
     const choose = "Choose Waveform...";
     void vscode.window.showWarningMessage(`OpenWave could not find the waveform for ${baseName(uri)}.`, choose).then(async (answer) => {
       if (answer !== choose) return;
-      const [file] = (await vscode.window.showOpenDialog({ defaultUri: vscode.Uri.joinPath(uri, ".."), filters: { Waveforms: ["vcd", "fst"] }, title: `Waveform for ${baseName(uri)}`, openLabel: "Open" })) ?? [];
+      const [file] = (await vscode.window.showOpenDialog({ defaultUri: vscode.Uri.joinPath(uri, ".."), filters: { Waveforms: ["vcd", "fst", "ghw"] }, title: `Waveform for ${baseName(uri)}`, openLabel: "Open" })) ?? [];
       if (!file || closed) return;
       await this.context.workspaceState.update(`waves:${uri.toString()}`, file.toString());
       this.show(file, uri, panel);
@@ -120,7 +120,7 @@ class Viewer implements vscode.CustomReadonlyEditorProvider {
           case "error":
             return void vscode.window.showErrorMessage(`OpenWave: ${m.message}`);
           case "openComparison": {
-            const [file] = (await vscode.window.showOpenDialog({ defaultUri: vscode.Uri.joinPath(uri, ".."), filters: { Waveforms: ["vcd", "fst"] }, title: `Compare ${name} with`, openLabel: "Compare" })) ?? [];
+            const [file] = (await vscode.window.showOpenDialog({ defaultUri: vscode.Uri.joinPath(uri, ".."), filters: { Waveforms: ["vcd", "fst", "ghw"] }, title: `Compare ${name} with`, openLabel: "Compare" })) ?? [];
             if (!file) return;
             try {
               post({ type: "comparison", name: file.path.split("/").pop() ?? "", bytes: new Uint8Array(await vscode.workspace.fs.readFile(file)) });

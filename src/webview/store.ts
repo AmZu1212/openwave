@@ -166,9 +166,15 @@ export function patchSignals(ids: string[], patch: Partial<SignalItem>) {
   const hit = new Set(targets(ids).filter((s) => free || !s.locked).map((s) => s.id));
   if (hit.size) edit((doc) => mapSignals(doc, (s) => (hit.has(s.id) ? { ...s, ...patch } : s)));
 }
+/** VHDL files say what a signal is: an enumeration starts with its names, an integer as a signed number. */
+export function startingLook(path: string): Pick<SignalItem, "format" | "names"> {
+  const { loaded } = state;
+  const v = loaded?.d.vars[loaded.index.get(path) ?? -1];
+  return v?.look === "states" ? { names: v.names } : v?.look === "signed" ? { format: "signed" } : {};
+}
 export function addSignals(paths: string[]) {
   const shown = new Set(allSignals(state.doc).map((s) => s.path));
-  const added: SignalItem[] = [...new Set(paths)].filter((p) => !shown.has(p)).map((path) => ({ type: "signal", id: newId(), path }));
+  const added: SignalItem[] = [...new Set(paths)].filter((p) => !shown.has(p)).map((path) => ({ type: "signal", id: newId(), path, ...startingLook(path) }));
   if (!added.length) return;
   edit((doc) => ({ ...doc, items: [...doc.items, ...added] }));
   set({ selected: added.map((a) => a.id), active: { id: added[0].id } });
@@ -355,7 +361,8 @@ export function linesOf(s: State): Lines {
     const out = item.pinned ? pinned : rest;
     const v = s.loaded?.index.get(item.path) ?? -1;
     const variable = v >= 0 ? s.loaded!.d.vars[v] : null;
-    const range = variable && variable.width > 1 ? ` [${variable.msb ?? variable.width - 1}:${variable.lsb ?? 0}]` : "";
+    // A VHDL state or integer has no bits in its declaration, so none are made up for it.
+    const range = variable && variable.width > 1 && !(variable.look && variable.msb === undefined) ? ` [${variable.msb ?? variable.width - 1}:${variable.lsb ?? 0}]` : "";
     const name = variable?.name ?? item.path.split(".").pop()!;
     const kind = variable ? s.loaded!.d.kind[variable.sig] : Kind.Bit;
     put(out, { key: item.id, item, group, v, analog: !!item.analog && (kind === Kind.Vector || kind === Kind.Real), label: name + (kind === Kind.Vector ? range : "") });

@@ -192,16 +192,66 @@ describe("analog levels", () => {
   });
 });
 
+describe("GHW files", () => {
+  const read = (name: string) => readWaves(new Uint8Array(readFileSync(new URL(name, import.meta.url))));
+  const at = (d: WaveData, path: string, time: number) => {
+    const v = d.vars.findIndex((_, i) => varPath(d, i) === path);
+    expect(v, path).toBeGreaterThanOrEqual(0);
+    const { sig, names, look } = d.vars[v];
+    return valueText(d, sig, sampleAt(d, sig, time), look === "signed" ? "signed" : "bin", undefined, names);
+  };
+  const ns = 1e6;
+  it("reads a small VHDL design", () => {
+    const d = read("../test-files/uart_vhdl.ghw");
+    expect([d.tickExponent, d.end, d.warnings]).toEqual([-15, 800 * ns, []]);
+    expect([0, 25, 35, 50, 115, 125].map((t) => at(d, "uart_vhdl.dut.state", t * ns))).toEqual(["idle", "start_bit", "send", "send", "stop_bit", "idle"]);
+    expect(at(d, "uart_vhdl.packet.level", 0)).toBe("-3");
+    expect(at(d, "uart_vhdl.word", 0)).toBe("hello");
+    expect(at(d, "uart_vhdl.word", 400 * ns)).toBe("world");
+    expect(at(d, "uart_vhdl.gap", 200 * ns)).toBe("125 ns");
+    expect(at(d, "uart_vhdl.sent[0]", 200 * ns)).toBe("0b01000001");
+    // A port and the signal wired to it are stored once.
+    const sigs = d.vars.flatMap((v, i) => (/^uart_vhdl\.(dut\.)?clk$/.test(varPath(d, i)) ? [v.sig] : []));
+    expect(sigs.length).toBe(2);
+    expect(sigs[0]).toBe(sigs[1]);
+  });
+  it("reads every kind of VHDL type", () => {
+    const d = read("files/types.ghw");
+    const t = 3 * ns; // The second pass of the loop, whose counter is 1.
+    expect(at(d, "hard.v", 0)).toBe("3 mv");
+    expect(at(d, "hard.v", t)).toBe("-99 uv");
+    expect(at(d, "hard.n[5]", 0)).toBe("2147483647");
+    expect(at(d, "hard.sg", 0)).toBe("-128");
+    expect(at(d, "hard.o.i[2].e", t)).toBe("green");
+    expect(at(d, "hard.o.t", t)).toBe("3 ns");
+    expect(at(d, "hard.g[1,1]", t)).toBe("0b001");
+    expect(at(d, "hard.gen(2).u.d", t)).toBe("0b000");
+    expect(at(d, "hard.blk.bb", 1)).toBe("0");
+    expect(at(d, "hard.blk.bb", 2)).toBe("1");
+    expect(at(d, "pk.global", 0)).toBe("0bxx01");
+    expect(at(d, "pk.global", t)).toBe("0b10zx");
+    expect(d.vars.some((v) => v.name === "empty")).toBe(false);
+  });
+  it("shows what a stopped simulation wrote", () => {
+    const whole = new Uint8Array(readFileSync(new URL("files/types.ghw", import.meta.url)));
+    const d = readWaves(whole.slice(0, 20000));
+    expect(d.warnings[0]).toMatch(/ends early/);
+    expect(d.end).toBeGreaterThan(50 * ns);
+    expect(at(d, "hard.o.t", 30 * ns)).toBe("30 ns");
+    expect(() => readWaves(whole.slice(0, 1000))).toThrow(/ends too early/);
+  });
+});
+
 describe("GTKWave layouts", () => {
   it("knows where the waveform can be", () => {
     const at = (path: string) => waveformPaths(`[*]\r\n[dumpfile] "${path}"\r\n[timestart] 0\r\n`, "my.view.gtkw");
-    expect(at("fsm.vcd")).toEqual(["fsm.vcd", "my.view.vcd", "my.view.fst"]);
-    expect(at("/home/me/sim/a.fst")).toEqual(["/home/me/sim/a.fst", "a.fst", "my.view.vcd", "my.view.fst"]);
+    expect(at("fsm.vcd")).toEqual(["fsm.vcd", "my.view.vcd", "my.view.fst", "my.view.ghw"]);
+    expect(at("/home/me/sim/a.fst")).toEqual(["/home/me/sim/a.fst", "a.fst", "my.view.vcd", "my.view.fst", "my.view.ghw"]);
     expect(at("C:\\sim\\a.vcd").slice(0, 2)).toEqual(["C:\\sim\\a.vcd", "a.vcd"]);
     expect(at("\\\\server\\share\\a.vcd")[0]).toBe("a.vcd");
     expect(at("//server/share/a.vcd")[0]).toBe("a.vcd");
-    expect(at("(null)")).toEqual(["my.view.vcd", "my.view.fst"]);
-    expect(waveformPaths("@28\ntop.clk\n", "x.gtkw")).toEqual(["x.vcd", "x.fst"]);
+    expect(at("(null)")).toEqual(["my.view.vcd", "my.view.fst", "my.view.ghw"]);
+    expect(waveformPaths("@28\ntop.clk\n", "x.gtkw")).toEqual(["x.vcd", "x.fst", "x.ghw"]);
   });
   const text = readFileSync(new URL("../test-files/fsm.gtkw", import.meta.url), "utf8");
   it("reads signals, groups, colors, formats, markers and the cursor", () => {

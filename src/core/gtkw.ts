@@ -31,7 +31,7 @@ export function waveformPaths(text: string, name: string): string[] {
   const stem = name.replace(/\.[^.]*$/, "");
   const beside = named.split(/[\\/]/).pop() ?? "";
   // A path on another computer is skipped, so that opening a file never contacts a server.
-  const paths = [/^[\\/]{2}/.test(named) || named === "(null)" ? "" : named, beside === "(null)" ? "" : beside, `${stem}.vcd`, `${stem}.fst`];
+  const paths = [/^[\\/]{2}/.test(named) || named === "(null)" ? "" : named, beside === "(null)" ? "" : beside, `${stem}.vcd`, `${stem}.fst`, `${stem}.ghw`];
   return [...new Set(paths.filter(Boolean))];
 }
 

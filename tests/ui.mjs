@@ -435,6 +435,25 @@ xs
     assert.match(await svg.jsonValue(), /stroke-dasharray="2,4"/, "with the zero line of a signed signal");
     return t;
   },
+  async "GHW files, with VHDL types"() {
+    const t = await open("test-files/uart_vhdl.ghw");
+    const h = helpers(t);
+    const p = t.page;
+    const names = await h.names();
+    for (const n of ["clk", "bus_z [3:0]", "volts", "word", "gap", "sent[0] [7:0]"]) assert.ok(names.includes(n), `${n} in ${names}`);
+    const add = async (what) => { await p.locator("#search").fill(what); await p.waitForTimeout(100); await p.locator("#search").press("Enter"); await p.waitForTimeout(100); };
+    await add("dut.state"); await add("packet.level"); await p.locator("#search").fill("");
+    await h.goto("50 ns");
+    assert.equal(await h.value("state"), "send", "state names show without asking");
+    assert.equal(await h.value("level"), "-3");
+    await h.menu("state", "Format", "Binary");
+    assert.equal(await h.value("state"), "0b10");
+    await h.menu("state", "Format", "States");
+    assert.equal(await h.value("state"), "send");
+    await h.menu("level", "Analog", "Steps");
+    await p.screenshot({ path: "test-output/ghw.png" });
+    return t;
+  },
   async "GTKWave layouts"() {
     const t = await open("test-files/fsm.vcd");
     const h = helpers(t);

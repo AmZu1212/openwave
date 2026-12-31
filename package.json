@@ -1,7 +1,7 @@
 {
   "name": "openwave",
   "displayName": "OpenWave",
-  "description": "A fast, modern VCD and FST waveform viewer for Verilog, SystemVerilog and VHDL simulations, right inside VS Code.",
+  "description": "A fast, modern VCD, FST and GHW waveform viewer for Verilog, SystemVerilog and VHDL simulations, right inside VS Code.",
   "version": "0.2.0",
   "publisher": "AmirZehavi",
   "author": {
@@ -29,6 +29,7 @@
   "keywords": [
     "vcd",
     "fst",
+    "ghw",
     "waveform",
     "waveform viewer",
     "vcd viewer",
@@ -47,7 +48,8 @@
     "testbench",
     "digital design",
     "eda",
-    "icarus verilog"
+    "icarus verilog",
+    "ghdl"
   ],
   "main": "./dist/extension.js",
   "browser": "./dist/extension.js",
@@ -76,6 +78,20 @@
         ],
         "extensions": [
           ".fst"
+        ],
+        "icon": {
+          "light": "./media/vcd-light.svg",
+          "dark": "./media/vcd-dark.svg"
+        }
+      },
+      {
+        "id": "ghw",
+        "aliases": [
+          "GHDL Waveform",
+          "GHW"
+        ],
+        "extensions": [
+          ".ghw"
         ],
         "icon": {
           "light": "./media/vcd-light.svg",
@@ -114,6 +130,9 @@
           },
           {
             "filenamePattern": "*.fst"
+          },
+          {
+            "filenamePattern": "*.ghw"
           },
           {
             "filenamePattern": "*.gtkw"
