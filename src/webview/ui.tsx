@@ -130,7 +130,7 @@ function Menu({ x, y, entries, parent, onBack, onEnter }: { x: number; y: number
   );
 }
 
-export function rememberColor(color: string) {
+function rememberColor(color: string) {
   if (PALETTE.some((p) => p.id === color)) return;
   const recentColors = [color, ...get().recentColors.filter((c) => c !== color)].slice(0, 8);
   set({ recentColors });

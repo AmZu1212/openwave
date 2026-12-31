@@ -4,7 +4,7 @@ export interface Tick {
   tickExponent: number;
 }
 
-export const TIME_UNITS = [
+const TIME_UNITS = [
   { name: "s", exponent: 0 },
   { name: "ms", exponent: -3 },
   { name: "µs", exponent: -6 },

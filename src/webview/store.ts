@@ -167,7 +167,7 @@ export function patchSignals(ids: string[], patch: Partial<SignalItem>) {
   if (hit.size) edit((doc) => mapSignals(doc, (s) => (hit.has(s.id) ? { ...s, ...patch } : s)));
 }
 /** VHDL files say what a signal is: an enumeration starts with its names, an integer as a signed number. */
-export function startingLook(path: string): Pick<SignalItem, "format" | "names"> {
+function startingLook(path: string): Pick<SignalItem, "format" | "names"> {
   const { loaded } = state;
   const v = loaded?.d.vars[loaded.index.get(path) ?? -1];
   return v?.look === "states" ? { names: v.names } : v?.look === "signed" ? { format: "signed" } : {};
@@ -329,7 +329,7 @@ export interface Line {
   top: number;
   rows: number;
 }
-export const ANALOG_ROWS = 3;
+const ANALOG_ROWS = 3;
 export interface Lines {
   pinned: Line[];
   rest: Line[];

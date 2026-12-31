@@ -12,7 +12,7 @@ import { fit, setCursor, zoomToMarkers } from "./view";
 
 export const openMenu = (x: number, y: number, entries: MenuEntry[]) => set({ menu: { x, y, entries } });
 const preview = (ids: string[]) => (color: string | null) => set({ preview: color ? { ids, color } : null });
-export const copyText = (text: string) => navigator.clipboard.writeText(text).then(() => set({ notice: `Copied ${text}` }), () => set({ notice: "Copying is not available here." }));
+const copyText = (text: string) => navigator.clipboard.writeText(text).then(() => set({ notice: `Copied ${text}` }), () => set({ notice: "Copying is not available here." }));
 
 export function lineMenu(line: Line, value: string): MenuEntry[] {
   const s = get();
@@ -135,7 +135,7 @@ export function markerMenu(id: string): MenuEntry[] {
 }
 
 /** Signals inside a module, without constants unless they are shown. */
-export function scopeSignals(scope: number, deep: boolean): string[] {
+function scopeSignals(scope: number, deep: boolean): string[] {
   const { loaded: l, showConstants } = get();
   if (!l) return [];
   const out = l.scopeVars[scope].filter((v) => showConstants || !isConstant(l.d.vars[v])).map((v) => l.paths[v]);

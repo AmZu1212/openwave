@@ -614,7 +614,7 @@ function drawColumns(ctx: Ctx, s: Scene, line: Line, y: number) {
 }
 
 /** Black or white, whichever reads better on the color. */
-export function readableOn(color: string): string {
+function readableOn(color: string): string {
   let r = 0, g = 0, b = 0;
   const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})/i.exec(color);
   const short = /^#([\da-f])([\da-f])([\da-f])$/i.exec(color);

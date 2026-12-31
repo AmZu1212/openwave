@@ -1,5 +1,5 @@
 /** Installs the packaged extension into a throwaway VS Code profile and opens a waveform there.
- *  Usage: node tests/vscode.mjs <Code.exe> <file.vsix> <file.vcd> <empty work folder> */
+ *  Usually started by tests/vscode.ps1. Usage: node tests/vscode.mjs <Code.exe> <file.vsix> <file.vcd> <empty work folder> */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
