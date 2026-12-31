@@ -10,7 +10,7 @@
 <p align="center">
   <img alt="VS Code 1.90+" src="https://img.shields.io/badge/VS%20Code-1.90%2B-3ddc97?style=flat-square&labelColor=414a5c">
   <img alt="dependencies none" src="https://img.shields.io/badge/dependencies-none-3ddc97?style=flat-square&labelColor=414a5c">
-  <img alt="formats VCD and FST" src="https://img.shields.io/badge/formats-VCD%20%7C%20FST-3ddc97?style=flat-square&labelColor=414a5c">
+  <img alt="formats VCD, FST and GHW" src="https://img.shields.io/badge/formats-VCD%20%7C%20FST%20%7C%20GHW-3ddc97?style=flat-square&labelColor=414a5c">
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@
 
 ## Why OpenWave
 
-- **Nothing to set up.** Click a `.vcd` or `.fst` file and it opens. There is nothing else to install.
+- **Nothing to set up.** Click a `.vcd`, `.fst` or `.ghw` file and it opens. There is nothing else to install.
 - **Looks like VS Code.** It follows your theme, whether light, dark or high contrast.
 - **Fast on big files.** Zooming stays smooth with millions of value changes.
 - **Private.** Your waveforms never leave your machine.
@@ -43,7 +43,7 @@
 ## Quick start
 
 1. Install OpenWave.
-2. Click any `.vcd` or `.fst` file in the Explorer.
+2. Click any `.vcd`, `.fst` or `.ghw` file in the Explorer.
 3. Pick signals from the bay on the left, then scroll over the waves to zoom.
 
 No `.vcd` file yet? Add this to your Verilog testbench and run it:
@@ -56,6 +56,8 @@ end
 ```
 
 Big simulation? FST files hold the same data in far less space and open faster. With Icarus Verilog, run `vvp my_sim -fst`. With Verilator, build with `--trace-fst`.
+
+Using VHDL? With GHDL, run `ghdl -r my_testbench --wave=waves.ghw`. GHW files keep VHDL's own types, so you see state names, records, integers and times the way you declared them.
 
 ## Features
 
@@ -83,12 +85,6 @@ Choose **Format > States** to see `IDLE` and `SEND` instead of `0x0` and `0x2`. 
 
 <p align="center"><img src="media/readme/states.gif" alt="Switching a state register from hex to state names" width="100%"></p>
 
-### See values as curves
-
-Choose **Analog > Lines** or **Steps** to draw a bus or a real number as a curve. Good for ADC samples, filters, counters and FIFO levels. Signed and floating point formats work too.
-
-<p align="center"><img src="media/readme/analog.png" alt="A sine wave, a FIFO level and other signals drawn as curves" width="100%"></p>
-
 ### Compare two runs
 
 Choose **Open other files > Compare with Another Run** and pick a second file. Signals that differ show both waves, one above the other, with the differences marked. The arrows jump from one difference to the next. A VCD and an FST file can be compared too.
@@ -113,6 +109,12 @@ Writing a document? Turn on **Light Background in Images** and the export fits r
 
 <p align="center"><img src="media/readme/exported.png" alt="A waveform exported by OpenWave with a light background" width="100%"></p>
 
+### See values as curves
+
+Choose **Analog > Lines** or **Steps** to draw a bus or a real number as a curve. Good for ADC samples, filters, counters and FIFO levels. Signed and floating point formats work too.
+
+<p align="center"><img src="media/readme/analog.png" alt="A sine wave, a FIFO level and other signals drawn as curves" width="100%"></p>
+
 ### And the rest
 
 | Feature | What you get |
@@ -123,7 +125,7 @@ Writing a document? Turn on **Light Background in Images** and the export fits r
 | **Arrange** | Reorder, group, pin and lock signals, and split a bus into its bits |
 | **Undo** | <kbd>Ctrl</kbd> + <kbd>Z</kbd> and <kbd>Ctrl</kbd> + <kbd>Y</kbd> work for signals, colors and markers |
 | **Live reload** | Run the simulation again and the waves update, keeping your layout |
-| **GTKWave layouts** | Load a `.gtkw` file and get its signals, groups, colors, formats and markers |
+| **GTKWave layouts** | Click a `.gtkw` file to open its waveform with the same signals, groups, colors, formats and markers |
 | **Saved layouts** | Close a file and come back to it just as you left it |
 
 ## Shortcuts
@@ -158,9 +160,7 @@ Right-click signals, waves and markers for more.
 
 ## What's next
 
-OpenWave reads **VCD** and **FST** files. Planned:
-
-- GHW files from GHDL
+OpenWave reads **VCD**, **FST** and **GHW** files. What comes next is up to you: [tell me what you are missing](https://github.com/AmZu1212/openwave/issues).
 
 ## Feedback
 
