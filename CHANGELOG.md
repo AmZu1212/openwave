@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- OpenWave is now open source, under the MIT license. The code is [on GitHub](https://github.com/AmZu1212/openwave).
+
 ## 1.0.1
 
 - Signals in the analog view show decimal values instead of hexadecimal, unless you picked a format yourself.

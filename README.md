@@ -11,6 +11,7 @@
   <img alt="VS Code 1.90+" src="https://img.shields.io/badge/VS%20Code-1.90%2B-3ddc97?style=flat-square&labelColor=414a5c">
   <img alt="dependencies none" src="https://img.shields.io/badge/dependencies-none-3ddc97?style=flat-square&labelColor=414a5c">
   <img alt="formats VCD, FST and GHW" src="https://img.shields.io/badge/formats-VCD%20%7C%20FST%20%7C%20GHW-3ddc97?style=flat-square&labelColor=414a5c">
+  <img alt="license MIT" src="https://img.shields.io/badge/license-MIT-3ddc97?style=flat-square&labelColor=414a5c">
 </p>
 
 <p align="center">
@@ -165,6 +166,10 @@ OpenWave reads **VCD**, **FST** and **GHW** files. What comes next is up to you:
 ## Feedback
 
 Found a bug, or have an idea? [Tell me here](https://github.com/AmZu1212/openwave/issues). If a file does not open correctly, the name of the simulator that made it helps a lot.
+
+## Open source
+
+OpenWave is open source, under the [MIT license](https://github.com/AmZu1212/openwave/blob/main/LICENSE). To build it yourself or change something, start with the [development guide](https://github.com/AmZu1212/openwave/blob/main/DEVELOPMENT.md).
 
 ---
 

@@ -1,4 +1,4 @@
-/** Makes the GitHub profile banner, 2560 x 400. Sizes and positions match the ChipMaster banner it sits under.
+/** Makes the GitHub profile banner, 2560 x 400.
  *  Usage: node design/banner.mjs <output.png> [logo text] [headline] [note], where | starts the colored part. */
 import { chromium } from "playwright-core";
 
