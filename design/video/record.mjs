@@ -123,15 +123,15 @@ try {
   await hold(0.3);
   mark("markers");
   for (const [time, signal, name, color] of [[115, "psel", "Read", 1], [145, "pready", "Done"]]) {
-    await move(x(time) + 2, row(signal), 0.8); await click();
+    await move(x(time) + 2, row(signal), 1.07); await click();
     key = "Shift + M"; push(7);
     await p.keyboard.press("Shift+M"); key = "";
     const dialog = f.locator(".dialog"), input = dialog.getByLabel("Name", { exact: true });
     await input.waitFor({ timeout: 4000 }); await input.fill(""); await p.waitForTimeout(60); await shot(5);
     for (const c of name) { await p.keyboard.type(c); await shot(3); }
     if (color !== undefined) {
-      await to(dialog.locator(".swatch").nth(color), 0.6); await click(); await shot(4);
-      await to(dialog.locator("button[type=submit]"), 0.6); await click();
+      await to(dialog.locator(".swatch").nth(color), 0.8); await click(); await shot(4);
+      await to(dialog.locator("button[type=submit]"), 0.8); await click();
     } else { await shot(3); await p.keyboard.press("Enter"); }
     await p.waitForTimeout(120); await shot(9);
   }
@@ -143,6 +143,7 @@ try {
       window.copied = await new Promise((done) => { r.onload = () => done(r.result); r.readAsDataURL(blob); });
     };
   });
+  await shot(10);
   mark("copy");
   await to(button, 1); await click(); await shot(4); await to(item("Copy Image"), 0.6); await shot(4); await click();
   await f.locator(".notice", { hasText: "Image copied" }).waitFor({ timeout: 4000 });
