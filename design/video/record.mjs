@@ -100,9 +100,8 @@ try {
   mark("open"); await click();
   const f = await viewer(before);
   await p.waitForTimeout(500);
-  // Set before the picture is taken, so the video does not need to spend time on it. Waits until the notice is gone.
   const item = (t) => f.locator(".menu-item", { hasText: t }).last(), button = f.locator("[aria-label='Export image']");
-  await button.click(); await item("Light Background").click(); await p.mouse.move(at.x, at.y); await p.waitForTimeout(4200);
+ 
   await hold(0.8);
   mark("states");
   await to(f.locator('.name-row[data-row="state [1:0]"]'), 0.9);
@@ -143,9 +142,9 @@ try {
       window.copied = await new Promise((done) => { r.onload = () => done(r.result); r.readAsDataURL(blob); });
     };
   });
-  await shot(10);
   mark("copy");
-  await to(button, 1); await click(); await shot(4); await to(item("Copy Image"), 0.6); await shot(4); await click();
+  await to(button, 1); await click(); await shot(3); await to(item("Light Background"), 0.7); await shot(3); await click(); await shot(5);
+  await to(button, 0.6); await click(); await shot(3); await to(item("Copy Image"), 0.6); await shot(4); await click();
   await f.locator(".notice", { hasText: "Image copied" }).waitFor({ timeout: 4000 });
   await hold(0.6);
   writeFileSync(join(work, "copied.png"), Buffer.from((await f.evaluate(() => window.copied)).split(",")[1], "base64"));
