@@ -26,4 +26,5 @@ npm run package      # type check, build, and create releases/openwave-<version>
 | --- | --- |
 | `node design/export.mjs` | `media/icon.png` from `media/icon.svg` |
 | `node design/record.mjs <temporary folder>` | The README's GIFs and other pictures. Needs ffmpeg |
+| `node design/video/record.mjs <folder>`, then `node design/video/render.mjs <folder> media/demo.mp4` | The demo video, from a real VS Code in an invisible window. Needs Icarus Verilog and ffmpeg |
 | `node design/banner.mjs media/banner.png` | The GitHub profile banner |
