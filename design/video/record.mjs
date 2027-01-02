@@ -24,8 +24,8 @@ execFileSync("iverilog", ["-g2012", "-o", join(work, "apb.vvp"), "apb_tb.v", "..
 console.log(execFileSync("vvp", [join(work, "apb.vvp")], { cwd: sim, encoding: "utf8" }).trim());
 // Same data, with the signals listed in the order of the APB specification.
 const vcd = readFileSync(join(sim, "apb.vcd"), "utf8"), vars = vcd.match(/^\$var.*$/gm);
-const order = ["pclk", "presetn", "psel", "penable", "pwrite", "paddr", "pwdata", "prdata", "pready"];
-const sorted = order.map((n) => vars.find((v) => v.split(/\s+/)[4] === n));
+const order = ["pclk", "presetn", "state", "psel", "penable", "pwrite", "paddr", "pwdata", "prdata", "pready"];
+const sorted = [...order.map((n) => vars.find((v) => v.split(/\s+/)[4] === n)), ...vars.filter((v) => !order.includes(v.split(/\s+/)[4]))];
 let next = 0;
 writeFileSync(join(sim, "apb.vcd"), vcd.replace(/^\$var.*$/gm, () => sorted[next++]));
 
@@ -78,7 +78,7 @@ try {
   await file("apb_slave.v").click(); await p.waitForTimeout(1500);
 
   const FPS = 30, frames = [], marks = {};
-  let at = { x: 720, y: 470 }, ring = 0, image = -1, key = "";
+  let at = { x: 470, y: 400 }, ring = 0, image = -1, key = "";
   await p.mouse.move(at.x, at.y);
   const push = (n = 1) => { for (let i = 0; i < n; i++) frames.push({ image, x: at.x, y: at.y, ring, key }); };
   const shot = async (n = 1) => { await p.screenshot({ path: join(shots, `${++image}.png`) }); push(n); };
@@ -95,32 +95,45 @@ try {
   const to = async (l, s) => { const b = await l.boundingBox(); await move(b.x + Math.min(b.width / 2, 70), b.y + b.height / 2, s); };
   const click = async () => { ring = 1; await p.mouse.down(); await shot(2); await p.mouse.up(); await shot(2); ring = 0; };
 
-  await hold(0.5);
-  await to(file("apb.vcd"), 0.7);
+  await hold(0.3);
+  await to(file("apb.vcd"), 0.8);
   mark("open"); await click();
   const f = await viewer(before);
-  await p.waitForTimeout(500); await hold(1);
+  await p.waitForTimeout(500);
+  // Set before the picture is taken, so the video does not need to spend time on it. Waits until the notice is gone.
+  const item = (t) => f.locator(".menu-item", { hasText: t }).last(), button = f.locator("[aria-label='Export image']");
+  await button.click(); await item("Light Background").click(); await p.mouse.move(at.x, at.y); await p.waitForTimeout(4200);
+  await hold(0.8);
+  mark("states");
+  await to(f.locator('.name-row[data-row="state [1:0]"]'), 0.9);
+  ring = 1; await p.mouse.down({ button: "right" }); await shot(2); await p.mouse.up({ button: "right" }); await shot(4); ring = 0;
+  await to(item("Format"), 0.45); await click(); await shot(4);
+  const states = await item("States").boundingBox();
+  await move(states.x + 40, at.y, 0.4); await move(states.x + 60, states.y + states.height / 2, 0.6); await click(); await hold(0.6);
   const box = await f.locator("canvas").boundingBox();
   const row = (r) => box.y + 44 + 30 * (order.indexOf(r) + 0.5);
   const full = 225 * 1.015; // the viewer leaves a little room after the end
   let [start, end] = [0, full];
   const x = (t) => box.x + ((t - start) / (end - start)) * box.width;
   // In to the first read, around 130 ns.
-  mark("zoom"); await move(x(130), row("paddr"), 0.6);
-  const steps = 16, dy = Math.log(80 / full) / 0.0018 / steps;
+  mark("zoom"); await move(x(130), row("paddr"), 0.9);
+  const steps = 20, dy = Math.log(80 / full) / 0.0018 / steps;
   for (let i = 0; i < steps; i++) { await p.mouse.wheel(0, dy); await p.waitForTimeout(25); await shot(); }
   [start, end] = [130 - (130 / full) * 80, 130 + (1 - 130 / full) * 80];
-  await hold(0.25);
+  await hold(0.3);
   mark("markers");
-  for (const [time, signal, name] of [[115, "psel", "Read"], [145, "pready", "Done"]]) {
-    await move(x(time) + 2, row(signal), 0.4); await click();
-    key = "Shift + M"; push(4);
-    await p.keyboard.press("Shift+M");
-    const input = f.locator(".dialog").getByLabel("Name", { exact: true });
-    await input.waitFor({ timeout: 4000 }); await input.fill(""); await p.waitForTimeout(60); await shot(4);
-    for (const c of name) { await p.keyboard.type(c); await shot(2); }
-    await shot(3); key = "";
-    await p.keyboard.press("Enter"); await p.waitForTimeout(120); await hold(0.2);
+  for (const [time, signal, name, color] of [[115, "psel", "Read", 1], [145, "pready", "Done"]]) {
+    await move(x(time) + 2, row(signal), 0.8); await click();
+    key = "Shift + M"; push(7);
+    await p.keyboard.press("Shift+M"); key = "";
+    const dialog = f.locator(".dialog"), input = dialog.getByLabel("Name", { exact: true });
+    await input.waitFor({ timeout: 4000 }); await input.fill(""); await p.waitForTimeout(60); await shot(5);
+    for (const c of name) { await p.keyboard.type(c); await shot(3); }
+    if (color !== undefined) {
+      await to(dialog.locator(".swatch").nth(color), 0.6); await click(); await shot(4);
+      await to(dialog.locator("button[type=submit]"), 0.6); await click();
+    } else { await shot(3); await p.keyboard.press("Enter"); }
+    await p.waitForTimeout(120); await shot(9);
   }
   console.log("markers", await f.locator(".marker-chip").allInnerTexts(), await Promise.all((await f.locator(".marker-chip").all()).map((c) => c.getAttribute("title"))));
   // Catch the copied picture instead of replacing what is on the real clipboard.
@@ -131,9 +144,7 @@ try {
     };
   });
   mark("copy");
-  const item = (t) => f.locator(".menu-item", { hasText: t }), button = f.locator("[aria-label='Export image']");
-  await to(button, 0.6); await click(); await to(item("Light Background"), 0.35); await click();
-  await to(button, 0.35); await click(); await to(item("Copy Image"), 0.35); await shot(4); await click();
+  await to(button, 1); await click(); await shot(4); await to(item("Copy Image"), 0.6); await shot(4); await click();
   await f.locator(".notice", { hasText: "Image copied" }).waitFor({ timeout: 4000 });
   await hold(0.6);
   writeFileSync(join(work, "copied.png"), Buffer.from((await f.evaluate(() => window.copied)).split(",")[1], "base64"));

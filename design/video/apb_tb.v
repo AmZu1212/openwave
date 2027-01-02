@@ -1,6 +1,8 @@
 `timescale 1ns/1ps
 module apb_tb;
   reg pclk = 0, presetn = 0, psel = 0, penable = 0, pwrite = 0;
+  localparam IDLE = 2'd0, SETUP = 2'd1, ACCESS = 2'd2;
+  reg [1:0] state = IDLE;
   reg [7:0] paddr = 0; reg [31:0] pwdata = 0;
   wire [31:0] prdata; wire pready;
   always #5 pclk = ~pclk;
@@ -8,10 +10,10 @@ module apb_tb;
 
   task transfer(input write, input [7:0] addr, input [31:0] data);
     begin
-      psel <= 1; penable <= 0; pwrite <= write; paddr <= addr; if (write) pwdata <= data;
-      @(posedge pclk) penable <= 1;
+      state <= SETUP; psel <= 1; penable <= 0; pwrite <= write; paddr <= addr; if (write) pwdata <= data;
+      @(posedge pclk) penable <= 1; state <= ACCESS;
       @(posedge pclk); while (!pready) @(posedge pclk);
-      psel <= 0; penable <= 0;
+      state <= IDLE; psel <= 0; penable <= 0;
     end
   endtask
 
